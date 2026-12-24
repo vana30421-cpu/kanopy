@@ -195,6 +195,11 @@
 							<label class="toggle"><input type="checkbox" name="notify_assign"><span class="sw"></span><span class="txt"><b>Назначения</b><small>Кому-то назначили задачу на тебя</small></span></label>
 							<label class="toggle"><input type="checkbox" name="notify_activity"><span class="sw"></span><span class="txt"><b>Активность по твоим задачам</b><small>Комментарии и смена статуса у задач, назначенных тебе</small></span></label>
 						</div>
+						<div class="notif-actions">
+							<button type="button" id="notif-on" class="ib"><svg class="si" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Включить уведомления в этом браузере</button>
+							<button type="button" id="ntfy-auto" class="ib"><svg class="si" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Включить на телефон (ntfy)</button>
+						</div>
+						<p id="notif-state" class="dim small"></p>
 						<footer class="card-foot"><button type="button" id="me-test" class="ib"><svg class="si" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Отправить тестовое уведомление</button><button type="submit" class="primary ib"><svg class="si" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Сохранить</button></footer>
 					</form>
 					<div class="set-card" id="set-ui" data-tab="account">

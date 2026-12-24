@@ -2548,6 +2548,29 @@ function uiInit() {
 		const ms = document.getElementById('money-save');
 		if (ms) ms.addEventListener('click', moneySave);
 	}
+	const non = document.getElementById('notif-on');
+	if (non) non.addEventListener('click', async () => {
+		if (!('Notification' in window)) return toast('Браузер не умеет уведомления');
+		const p = await Notification.requestPermission();
+		notifState();
+		toast(p === 'granted' ? 'Уведомления включены' : 'Разрешение не выдано');
+		notifCheck();
+	});
+	const nta = document.getElementById('ntfy-auto');
+	if (nta) nta.addEventListener('click', async () => {
+		const form = document.getElementById('profile-form');
+		if (!form) return;
+		const topic = 'kanopy-egor-' + Math.random().toString(36).slice(2, 8);
+		form.elements.ntfy_url.value = 'https://ntfy.sh';
+		form.elements.ntfy_topic.value = topic;
+		form.requestSubmit();
+		toast('Топик создан, сохраняю');
+		await new Promise((r) => setTimeout(r, 1200));
+		ask({ title: 'Уведомления на телефон', text: 'Поставь приложение ntfy (Android, iPhone, Windows). В нём нажми + и подпишись на канал ' + topic + '. Сервер уже указан: ntfy.sh. После этого напоминания и новые задачи придут на телефон.', ok: 'Понятно' });
+	});
+	notifState();
+	setInterval(notifCheck, 30000);
+	setTimeout(notifCheck, 3000);
 }
 
 
@@ -2582,6 +2605,34 @@ function moneySave() {
 	all[today] = day;
 	try { localStorage.setItem('kb_money', JSON.stringify(all)); toast('Итоги дня сохранены'); } catch (e) {}
 	moneyRender();
+}
+
+
+/* ---------- Fornave: real notifications ---------- */
+function notifState() {
+	const el = document.getElementById('notif-state');
+	if (!el) return;
+	const p = ('Notification' in window) ? Notification.permission : 'нет поддержки';
+	const map = { granted: 'Разрешены: браузер покажет напоминания, даже когда вкладка свернута', denied: 'Запрещены в настройках сайта', default: 'Ещё не включены' };
+	el.textContent = map[p] || p;
+}
+function notifCheck() {
+	if (!('Notification' in window) || Notification.permission !== 'granted') return;
+	let seen = {};
+	try { seen = JSON.parse(localStorage.getItem('kb_notified') || '{}'); } catch (e) {}
+	let changed = false;
+	for (const t of (KB.tasks || [])) {
+		if (t.status === 'done' || !t.remind_at) continue;
+		if (new Date(t.remind_at).getTime() > Date.now()) continue;
+		const key = t.id + ':' + t.remind_at;
+		if (seen[key]) continue;
+		seen[key] = 1; changed = true;
+		try {
+			const n = new Notification('Напоминание: ' + t.title, { body: (t.project || '') + (t.due ? ' · срок ' + t.due.replace('T', ' ') : ''), tag: key, icon: '/icons/icon-192.png' });
+			n.onclick = () => { window.focus(); location.hash = '#/task/' + t.id; };
+		} catch (e) {}
+	}
+	if (changed) try { localStorage.setItem('kb_notified', JSON.stringify(seen)); } catch (e) {}
 }
 
 /* ---------- boot ---------- */
