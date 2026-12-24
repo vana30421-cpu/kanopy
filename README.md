@@ -392,3 +392,23 @@ KANOPY_TEST_DATABASE=postgresql://postgres:test@127.0.0.1:55432/postgres venv/bi
 ---
 
 ###### Mirrors: [SuperNETs](https://git.supernets.org/acidvegas/) • [GitHub](https://github.com/acidvegas/) • [GitLab](https://gitlab.com/acidvegas/) • [Codeberg](https://codeberg.org/acidvegas/)
+
+## CLI (терминал)
+
+Один файл `kanopy-cli.py`, только Python 3, без базы и Docker.
+
+```bash
+python3 kanopy-cli.py login https://kanopy.onrender.com логин пароль
+python3 kanopy-cli.py projects
+python3 kanopy-cli.py list [--status todo|doing|done]
+python3 kanopy-cli.py add "Название" [--project ботфактори] [--priority высокий] [--due 2026-12-25T14:30] [--description "..."]
+python3 kanopy-cli.py show 3
+python3 kanopy-cli.py move 3 doing     # todo | doing | done
+python3 kanopy-cli.py done 3
+python3 kanopy-cli.py comment 3 "готово"
+python3 kanopy-cli.py search "слово"
+python3 kanopy-cli.py export kanopy.json
+python3 kanopy-cli.py rm 3
+```
+
+Вход сохраняется один раз в `~/.kanopy-cli.json`.
