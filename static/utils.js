@@ -563,6 +563,7 @@ function kbCalendar() {
 }
 
 function kbCalSet(mode) {
+	if (['day', '3day', 'week'].includes(mode)) KB.month = new Date();
 	KB.calMode = mode;
 	localStorage.setItem('kb_calmode', mode);
 	kbCalendar();
