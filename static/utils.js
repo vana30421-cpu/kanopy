@@ -2504,11 +2504,14 @@ function kbBind() {
 	$('#kb-done-clear').onclick = async () => {
 		const done = KB.tasks.filter((t) => t.status === 'done');
 		if (!done.length) return toast('Готовых задач нет');
-		const p = project(KB.project);
-		if (!await ask({ title: 'Очистить готовые', text: `Убрать в архив ${done.length} выполненных задач${p ? ` в проекте «${p.title}»` : ''}? Они останутся в архиве и в отчёте.`, ok: 'Убрать', danger: true })) return;
+		const flagged = done.filter((t) => !t.done_at || (t.checks && t.checks[1] && t.checks[0] < t.checks[1])); // no finish time, or an open checklist: needs a look before the archive
+		const clean = done.filter((t) => !flagged.includes(t));
+		const head = flagged.slice(0, 5).map((t) => `#${t.id} ${t.title.slice(0, 40)}`).join('\n');
+		if (!await ask({ title: 'Очистить готовые', text: `Проверено ${done.length}. В архив ${clean.length}${flagged.length ? `, с замечаниями ${flagged.length} (останутся в Готово):\n${head}` : ''}`, ok: 'Проверить и убрать', danger: true })) return;
 		await guard(async () => {
-			const r = await api('POST', '/api/tasks/archive-done', { project_id: KB.project });
-			toast(`Убрано в архив: ${r.archived}`);
+			const r = await api('POST', '/api/tasks/archive-done', { project_id: KB.project, skip: flagged.map((t) => t.id) });
+			try { localStorage.setItem('kb_done_audit', JSON.stringify({ at: Date.now(), archived: r.archived, flagged: flagged.map((t) => ({ id: t.id, title: t.title })) })); } catch {}
+			toast(`Проверено ${done.length}, в архив ${r.archived}${flagged.length ? `, с замечаниями ${flagged.length}: ${flagged.map((t) => '#' + t.id).join(', ')}` : ''}`);
 			await kbLoad();
 		});
 	};

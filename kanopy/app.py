@@ -876,8 +876,9 @@ async def api_archive_done() -> dict:
 
 	body = await json_body()
 	project_id = body.get('project_id')
+	skip = body.get('skip') or []
 
-	return {'archived': await kanban.archive_finished(int(project_id) if project_id else None)}
+	return {'archived': await kanban.archive_finished(int(project_id) if project_id else None, skip)}
 
 
 @app.post('/api/tasks/<int:task_id>/comments')

@@ -245,11 +245,12 @@ async def archive_done(days: int) -> int:
 		return (await db.execute("UPDATE tasks SET archived = 1 WHERE status = 'done' AND archived = 0 AND done_at < ?", (cutoff,))).rowcount
 
 
-async def archive_finished(project_id: int = None) -> int:
+async def archive_finished(project_id: int = None, skip: list = None) -> int:
 	'''
 	Archive every finished task in one project subtree, or on the whole visible board; returns how many.
 
 	:param project_id: Project id, or None for every visible project
+	:param skip: Task ids to keep on the board (they still need checking or work)
 	'''
 
 	async with connect() as db:
@@ -258,7 +259,12 @@ async def archive_finished(project_id: int = None) -> int:
 		where, params = await visible_where(db, project_id)
 		if where is None:
 			return 0
-		return (await db.execute('UPDATE tasks SET archived = 1 WHERE ' + ' AND '.join(where + ["archived = 0", "status = 'done'"]), params)).rowcount
+		where = where + ["archived = 0", "status = 'done'"]
+		if skip:
+			skip = [int(i) for i in skip]
+			where.append(f'id NOT IN ({marks(skip)})')
+			params = list(params) + skip
+		return (await db.execute('UPDATE tasks SET archived = 1 WHERE ' + ' AND '.join(where), params)).rowcount
 
 
 async def assignees_map(db: sqlite3.Connection, task_id: int) -> dict:
