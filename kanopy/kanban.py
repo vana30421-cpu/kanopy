@@ -188,14 +188,18 @@ async def apply_fields(db: sqlite3.Connection, task_id: int, data: dict, log: bo
 		if int(data['priority'] or 0) != row['priority']:
 			await note('priority', str(row['priority']), str(int(data['priority'] or 0)))
 
-	for key, fmt, shape in (('due', '%Y-%m-%d', 'YYYY-MM-DD'), ('remind_at', '%Y-%m-%dT%H:%M', 'YYYY-MM-DDTHH:MM')):
+	for key, fmt, shape in (('due', '%Y-%m-%d', 'YYYY-MM-DD or YYYY-MM-DDTHH:MM'), ('remind_at', '%Y-%m-%dT%H:%M', 'YYYY-MM-DDTHH:MM')):
 		if key in data:
 			value = None
 			if data[key]:
-				try:
-					value = datetime.strptime(data[key], fmt).strftime(fmt) # stored zero-padded, so 2027-1-5 becomes 2027-01-05
-				except (TypeError, ValueError):
-					raise ValueError(f'{key} must look like {shape}') from None
+				for f in ((fmt, '%Y-%m-%dT%H:%M') if key == 'due' else (fmt,)):
+					try:
+						value = datetime.strptime(data[key], f).strftime(f) # stored zero-padded, so 2027-1-5 becomes 2027-01-05
+						break
+					except (TypeError, ValueError):
+						continue
+				if value is None:
+					raise ValueError(f'{key} must look like {shape}')
 			await db.execute(f'UPDATE tasks SET {key} = ? WHERE id = ?', (value, task_id))
 			if value != row[key]:
 				await note(key, row[key], value)

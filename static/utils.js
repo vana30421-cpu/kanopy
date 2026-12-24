@@ -986,15 +986,68 @@ async function fileUpload(files) {
 	const form = new FormData();
 	for (const f of files) form.append('file', f);
 	await guard(async () => {
-		toast(`Uploading ${files.length} file${files.length === 1 ? '' : 's'}...`);
-		const res  = await fetch(`/api/tasks/${id}/attachments`, { method: 'POST', body: form });
-		const data = await res.json().catch(() => ({}));
-		if (!res.ok) throw new Error(data.error || (res.status === 413 ? 'upload too large' : res.statusText));
+		const name = files.length === 1 ? files[0].name : `${files.length} файл(ов)`;
+		const bar  = uploadBar(0, name);
+		const data = await new Promise((resolve, reject) => {
+			const xhr = new XMLHttpRequest();
+			xhr.open('POST', `/api/tasks/${id}/attachments`);
+			xhr.upload.onprogress = (e) => { if (e.lengthComputable) uploadBar(Math.round(e.loaded / e.total * 100), name); };
+			xhr.onload = () => {
+				let d = {};
+				try { d = JSON.parse(xhr.responseText || '{}'); } catch (e) {}
+				if (xhr.status >= 200 && xhr.status < 300) resolve(d);
+				else reject(new Error(d.error || (xhr.status === 413 ? 'файл слишком большой' : xhr.statusText || 'ошибка загрузки')));
+			};
+			xhr.onerror = () => reject(new Error('сеть недоступна'));
+			xhr.send(form);
+		});
+		if (bar) bar.remove();
 		if (KB.task?.id === id) await kbTaskSaved(data);
-		toast('Uploaded');
+		toast('Файл загружен');
 	});
 }
 
+
+
+/* ---------- Fornave: subtasks (checklist lines in the description) ---------- */
+function subItems(md) {
+	const out = [];
+	const re = /^(\s*)(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s*(.*)$/gm;
+	let m;
+	while ((m = re.exec(md))) out.push({ text: m[3], done: m[2] !== ' ', start: m.index, len: m[0].length });
+	return out;
+}
+function subToggle(md, i) {
+	const it = subItems(md)[i];
+	if (!it) return md;
+	const line = md.slice(it.start, it.start + it.len);
+	const next = it.done ? line.replace(/\[[xX]\]/, '[ ]') : line.replace(/\[ \]/, '[x]');
+	return md.slice(0, it.start) + next + md.slice(it.start + it.len);
+}
+function subRemove(md, i) {
+	const it = subItems(md)[i];
+	if (!it) return md;
+	let end = it.start + it.len;
+	if (md[end] === '\n') end++;
+	return (md.slice(0, it.start) + md.slice(end)).replace(/\n{3,}/g, '\n\n');
+}
+function subAdd(md, text) {
+	const base = md.replace(/\s+$/, '');
+	return (base ? base + '\n' : '') + '- [ ] ' + text;
+}
+
+/* ---------- Fornave: attachments with a progress bar ---------- */
+function uploadBar(pct, name) {
+	let bar = document.querySelector('.upload-line');
+	if (!bar) {
+		bar = document.createElement('div');
+		bar.className = 'upload-line';
+		const files = document.querySelector('#drawer .files, #taskpage .files');
+		if (files) files.parentElement.insertBefore(bar, files); else document.body.appendChild(bar);
+	}
+	bar.innerHTML = `<div class="up-head"><span>${esc(name)}</span><b>${pct}%</b></div><div class="up-track"><i style="width:${pct}%"></i></div>`;
+	return bar;
+}
 
 /* ---------- themes ---------- */
 
@@ -1825,57 +1878,63 @@ function kbDrawer() {
 	const opts  = (items, value) => items.map(([v, label]) => `<option value="${esc(v)}"${String(v) === String(value) ? ' selected' : ''}>${esc(label)}</option>`).join('');
 	const title = `<textarea class="title" rows="1" data-field="title" spellcheck="false">${esc(t.title)}</textarea>`;
 	const fields = `<div class="fields">
-				<label>Project<select data-field="project_id">${opts(KB.projects.filter((p) => !p.archived || p.id === t.project_id).map((p) => [p.id, p.path]), t.project_id)}</select></label>
-				<label>Status<select data-field="status">${opts(Object.entries(STATUS), t.status)}</select></label>
-				<label>Priority<select data-field="priority">${opts(PRIO.map((p, i) => [i, i ? `${i} · ${p}` : p]), t.priority)}</select></label>
-				<label>Due<input type="date" data-field="due" value="${esc((t.due || '').slice(0, 10))}"></label>
-				<label>Reminder<input type="datetime-local" data-field="remind_at" value="${esc((t.remind_at || '').slice(0, 16))}"></label>
-				<label title="daily, weekly, monthly, yearly, every 3 days, weekdays, mon wed fri; marking it done makes the next one">Repeat<input data-field="repeat" list="repeat-list" placeholder="never" value="${esc(t.repeat || '')}" spellcheck="false"><datalist id="repeat-list">${['daily', 'weekdays', 'weekly', 'every 2 weeks', 'monthly', 'yearly'].map((r) => `<option value="${r}">`).join('')}</datalist></label>
+				<label>Проект<select data-field="project_id">${opts(KB.projects.filter((p) => !p.archived || p.id === t.project_id).map((p) => [p.id, p.path]), t.project_id)}</select></label>
+				<label>Статус<select data-field="status">${opts(Object.entries(STATUS), t.status)}</select></label>
+				<label>Приоритет<select data-field="priority">${opts(PRIO.map((p, i) => [i, i ? `${i} · ${p}` : p]), t.priority)}</select></label>
+				<label>Срок (дата и время)<input type="datetime-local" data-field="due" value="${esc((t.due || '').slice(0, 16))}"></label>
+				<label>Напоминание<input type="datetime-local" data-field="remind_at" value="${esc((t.remind_at || '').slice(0, 16))}"></label>
+				<label title="daily, weekly, monthly, yearly, every 3 days, weekdays, mon wed fri; marking it done makes the next one">Повтор<input data-field="repeat" list="repeat-list" placeholder="нет" value="${esc(t.repeat || '')}" spellcheck="false"><datalist id="repeat-list">${['daily', 'weekdays', 'weekly', 'every 2 weeks', 'monthly', 'yearly'].map((r) => `<option value="${r}">`).join('')}</datalist></label>
 			</div>`;
 	const labels = `<section>
-				<h4>Labels</h4>
+				<h4>Метки</h4>
 				<div class="chips">
 					${t.labels.map((l) => chip(l, `<button data-act="unlabel" data-label="${esc(l)}" aria-label="Remove ${esc(l)}">${SVG.x}</button>`)).join('')}
-					<input class="label-input" list="kb-label-list" placeholder="add  ns:value" spellcheck="false">
+					<input class="label-input" list="kb-label-list" placeholder="добавить метку" spellcheck="false">
 					<datalist id="kb-label-list">${KB.labels.filter((l) => !t.labels.includes(l.name)).map((l) => `<option value="${esc(l.name)}">`).join('')}</datalist>
 				</div>
 			</section>`;
 	const people = `<section>
-				<h4>Assignees</h4>
+				<h4>Исполнители</h4>
 				<div class="chips">
 					${t.assignees.map((a) => `<span class="person">${avatar(a)}${esc(a)}<button data-act="unassign" data-user="${esc(a)}" aria-label="Unassign ${esc(a)}">${SVG.x}</button></span>`).join('')}
-					<input class="assign-input" list="user-list" placeholder="add  @user" spellcheck="false">
+					<input class="assign-input" list="user-list" placeholder="добавить @пользователя" spellcheck="false">
 				</div>
 			</section>`;
 	const desc = `<section>
-				<h4>Description <button class="icon small" data-act="edit-desc" title="Edit description" aria-label="Edit description">${SVG.edit}</button></h4>
+				<h4>Описание <button class="icon small" data-act="edit-desc" title="Edit description" aria-label="Edit description">${SVG.edit}</button></h4>
 				<div class="markdown desc">${t.description.trim() ? mdHtml(t.description) : '<p class="dim">Нет описания</p>'}</div>
 			</section>`;
+	const subList = subItems(t.description);
+	const subs = `<section class="subs-sec">
+				<h4>Подзадачи${subList.length ? ` <span class="dim">${subList.filter((x) => x.done).length}/${subList.length}</span>` : ''}</h4>
+				<ul class="sub-list">${subList.map((x, i) => `<li class="${x.done ? 'done' : ''}"><label class="sub-row"><input type="checkbox" data-sub="${i}"${x.done ? ' checked' : ''}><span>${esc(x.text)}</span></label><button class="icon small" data-subdel="${i}" title="Удалить подзадачу" aria-label="Удалить подзадачу">${SVG.x}</button></li>`).join('') || '<li class="dim sub-empty">Подзадач пока нет</li>'}</ul>
+				<input class="sub-input" placeholder="Новая подзадача, Enter — добавить" spellcheck="false" autocomplete="off">
+			</section>`;
 	const files = `<section>
-				<h4>Attachments <button class="icon small" data-act="attach" title="Attach files (or drop them here)" aria-label="Attach files">${SVG.plus}</button></h4>
+				<h4>Файлы <button class="icon small" data-act="attach" title="Прикрепить файлы (или перетащи их сюда)" aria-label="Attach files">${SVG.plus}</button></h4>
 				<input type="file" class="file-input" multiple hidden>
 				<ul class="files">${t.attachments.map((a) => `<li data-id="${a.id}" data-name="${esc(a.name)}" data-mime="${esc(a.mime)}">${a.mime.startsWith('image/') ? '<img class="thumb" alt="">' : `<span class="ficon">${SVG.clip}</span>`}<button class="fname link-btn" data-act="open-file" title="Open">${esc(a.name)}</button><span class="dim fsize">${size(a.size)}</span><button class="icon small" data-act="save-file" title="Download" aria-label="Download">${SVG.down}</button><button class="icon small" data-act="del-file" title="Delete" aria-label="Delete">${SVG.x}</button></li>`).join('') || '<li class="dim empty">Перетащи файлы сюда или нажми +</li>'}</ul>
 			</section>`;
 	const links = `<section>
-				<h4>Links</h4>
+				<h4>Связи</h4>
 				<ul class="links">${t.links.map((l) => `<li class="${l.status === 'done' ? 'done' : ''}"><span class="kind">${KINDS[l.kind] || l.kind}</span><a href="${taskHref(l.id)}">#${l.id} ${esc(l.title)}</a><button class="icon small" data-act="unlink" data-kind="${l.kind}" data-other="${l.id}" aria-label="Remove link">${SVG.x}</button></li>`).join('')}</ul>
-				<div class="row"><select class="link-kind">${opts(Object.entries(KINDS), 'related')}</select><div class="link-pick"><input class="link-other" placeholder="#id or title" autocomplete="off" spellcheck="false"><div class="link-sugg" hidden></div></div><button class="icon" data-act="link" title="Add link" aria-label="Add link">${SVG.plus}</button></div>
+				<div class="row"><select class="link-kind">${opts(Object.entries(KINDS), 'related')}</select><div class="link-pick"><input class="link-other" placeholder="#номер или название" autocomplete="off" spellcheck="false"><div class="link-sugg" hidden></div></div><button class="icon" data-act="link" title="Add link" aria-label="Add link">${SVG.plus}</button></div>
 			</section>`;
 	const comments = `<section>
-				<h4>Comments</h4>
+				<h4>Комментарии</h4>
 				${t.comments.length > KB.commentsShown ? `<button class="more link-btn" data-act="earlier-comments">Show ${Math.min(30, t.comments.length - KB.commentsShown)} earlier comment${t.comments.length - KB.commentsShown === 1 ? '' : 's'} (${t.comments.length - KB.commentsShown} hidden)</button>` : ''}
 				<div class="comments">${t.comments.slice(-KB.commentsShown).map((c) => `<div class="comment" data-cid="${c.id}"><div class="who">${commentWho(c.author)} <a class="dim permalink" href="#/task/${t.id}/c/${c.id}" title="${new Date(c.created).toLocaleString()} (link to this comment)">${ago(c.created)}</a><button class="icon small copy-link" data-copy="${location.origin}${location.pathname}#/task/${t.id}/c/${c.id}" data-copy-label="link to comment" title="Copy link to this comment" aria-label="Copy link to this comment">${SVG.link}</button>${t.role >= 2 ? `<button class="icon small reply" data-act="reply" data-cid="${c.id}" title="Reply" aria-label="Reply">${SVG.reply}</button>` : ''}</div><div class="markdown">${mdHtml(c.body)}</div></div>`).join('')}</div>
 				${mdEditor('comment-input', '', 'Add a comment  (markdown, Ctrl+Enter to send)', 3)}
-				<div class="row end"><button class="primary" data-act="comment">Comment</button></div>
+				<div class="row end"><button class="primary" data-act="comment">Отправить</button></div>
 			</section>`;
 	const history = t.history.length ? `<section>
 				<details class="history"${same && old.querySelector('.history')?.open ? ' open' : ''}>
-					<summary><h4>${SVG.chev}History <span class="dim">${t.history.length}</span></h4></summary>
+					<summary><h4>${SVG.chev}История <span class="dim">${t.history.length}</span></h4></summary>
 					<ul class="events">${t.history.map((e) => kbEvent(e)).join('')}</ul>
 				</details>
 			</section>` : '';
 	const maker  = t.created_by && t.created_by !== 'system' ? ` by <span class="maker">${avatar(t.created_by)}<b>${esc(t.created_by)}</b>${t.created_agent ? ` via 🤖 ${esc(t.created_agent)}` : ''}</span>` : '';
-	const stamps = `<p class="stamps dim">Created ${when(t.created)}${maker} · updated ${when(t.updated)}${t.done_at ? ` · done ${when(t.done_at)}` : ''}${t.archived ? ' · archived' : ''}</p>`;
+	const stamps = `<p class="stamps dim">Создано ${when(t.created)}${maker} · обновлено ${when(t.updated)}${t.done_at ? ` · выполнено ${when(t.done_at)}` : ''}${t.archived ? ' · в архиве' : ''}</p>`;
 	const el = pane();
 	if (page) {
 		const column = KB.tasks.filter((x) => x.status === t.status);
@@ -1890,14 +1949,14 @@ function kbDrawer() {
 				<a class="proj" href="#/board/${t.project_id}">${c ? `<i class="dot" style="--c:${c}"></i>` : ''}${esc(t.project)}</a>
 				<span class="st st-${t.status}">${STATUS[t.status]}</span>
 				<span class="spacer"></span>
-				${at >= 0 ? `<span class="dim pos">${at + 1} / ${column.length} in ${STATUS[t.status]}</span>` : ''}
+				${at >= 0 ? `<span class="dim pos">${at + 1} / ${column.length} в «${STATUS[t.status]}»</span>` : ''}
 				${step(-1, SVG.prev, 'Previous')}${step(1, SVG.next, 'Next')}
 				<button class="icon" data-act="panel" title="Open in the side panel" aria-label="Open in the side panel">${SVG.panel}</button>
-				<button class="icon danger" data-act="delete" title="Delete task" aria-label="Delete task">${SVG.trash}</button>
+				<button class="icon danger" data-act="delete" title="Удалить задачу" aria-label="Удалить задачу">${SVG.trash}</button>
 			</header>
 			${title}
 			<div class="tp-grid">
-				<div class="tp-main">${desc}${files}${comments}${history}</div>
+				<div class="tp-main">${desc}${subs}${files}${comments}${history}</div>
 				<aside class="tp-side">${fields}${people}${labels}${links}${stamps}</aside>
 			</div>
 		</div>`;
@@ -1907,10 +1966,10 @@ function kbDrawer() {
 			<span class="id">#${t.id}</span>
 			<span class="spacer"></span>
 			<button class="icon" data-act="expand" title="Open as a full page" aria-label="Open as a full page">${SVG.expand}</button>
-			<button class="icon danger" data-act="delete" title="Delete task" aria-label="Delete task">${SVG.trash}</button>
+			<button class="icon danger" data-act="delete" title="Удалить задачу" aria-label="Удалить задачу">${SVG.trash}</button>
 			<button class="icon" data-act="close" title="Close (Esc)" aria-label="Close">${SVG.x}</button>
 		</header>
-		<div class="body">${title}${fields}${people}${labels}${desc}${files}${links}${comments}${history}${stamps}</div>`;
+		<div class="body">${title}${fields}${people}${labels}${desc}${subs}${files}${links}${comments}${history}${stamps}</div>`;
 		el.hidden = false;
 		document.querySelectorAll('.card').forEach((card) => card.classList.toggle('active', +card.dataset.id === t.id));
 	}
@@ -2303,6 +2362,8 @@ function taskBoxes(md) {
 
 function paneBind(drawer) {
 	drawer.addEventListener('click', (e) => {
+		const sub = e.target.closest('[data-subdel]');
+		if (sub) { const md = KB.task.description; return kbPatch({ description: subRemove(md, +sub.dataset.subdel), description_was: md }); }
 		const btn = e.target.closest('[data-act]');
 		if (btn) return kbAction(btn.dataset.act, btn);
 		const box = e.target.closest('.desc input[type=checkbox]');
@@ -2316,6 +2377,10 @@ function paneBind(drawer) {
 	});
 	drawer.addEventListener('change', (e) => {
 		const el = e.target;
+		if (el.matches('input[data-sub]')) {
+			const md = KB.task.description;
+			return kbPatch({ description: subToggle(md, +el.dataset.sub), description_was: md });
+		}
 		if (el.matches('.label-input')) {
 			const name = el.value.trim().toLowerCase();
 			el.value = ''; // cleared now, so the redraw does not bring it back
@@ -2335,6 +2400,14 @@ function paneBind(drawer) {
 		kbPatch({ [field]: value });
 	});
 	drawer.addEventListener('keydown', (e) => {
+		if (e.target.matches('.sub-input') && e.key === 'Enter') {
+			e.preventDefault();
+			const text = e.target.value.trim();
+			if (!text) return;
+			e.target.value = '';
+			const md = KB.task.description;
+			return kbPatch({ description: subAdd(md, text), description_was: md });
+		}
 		if (e.target.matches('.title') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
 		if (e.target.matches('.assign-input') && e.key === 'Enter') { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); }
 		if (e.target.matches('.label-input') && e.key === 'Enter') { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); }
@@ -2467,6 +2540,7 @@ function uiInit() {
 	if (help) help.addEventListener('click', () => { const d = document.getElementById('help-dlg'); if (d) d.showModal(); });
 	const dlg = document.getElementById('help-dlg');
 	if (dlg) dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+	if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
 /* ---------- boot ---------- */
