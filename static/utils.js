@@ -477,32 +477,73 @@ function calDay(key) {
 	$('#day-dlg').showModal();
 }
 
+function kbCalMode() {
+	return KB.calMode || localStorage.getItem('kb_calmode') || 'month';
+}
+
 function kbCalendar() {
-	const m      = KB.month;
-	const start  = new Date(m.getFullYear(), m.getMonth(), 1 - new Date(m.getFullYear(), m.getMonth(), 1).getDay());
-	const today  = ymd(new Date());
+	const mode  = kbCalMode();
+	const m     = KB.month;
+	const today = ymd(new Date());
+	const D0    = new Date(m.getFullYear(), m.getMonth(), m.getDate());
+	const add   = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+	let from = D0, to = add(D0, 0), title = '';
+	if (mode === 'day') { to = D0; title = D0.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
+	else if (mode === '3day') { to = add(D0, 2); title = `${D0.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })} — ${to.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}`; }
+	else if (mode === 'week') { to = add(D0, 6); title = `${D0.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })} — ${to.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}`; }
+	else if (mode === 'year') { from = new Date(m.getFullYear(), 0, 1); to = new Date(m.getFullYear(), 11, 31); title = String(m.getFullYear()); }
+	else { from = new Date(m.getFullYear(), m.getMonth(), 1 - new Date(m.getFullYear(), m.getMonth(), 1).getDay()); to = add(from, 41); title = m.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }); }
+	const range  = `${ymd(from)}:${ymd(to)}`;
 	const events = {};
-	const range  = `${ymd(start)}:${ymd(new Date(start.getFullYear(), start.getMonth(), start.getDate() + 41))}`;
 	for (const t of KB.tasks.filter(kbMatch)) {
 		if (t.due) (events[t.due.slice(0, 10)] ??= []).push({ t, kind: 'due' });
 		if (t.remind_at) (events[t.remind_at.slice(0, 10)] ??= []).push({ t, kind: 'remind' });
 		if (KB.repeats?.range === range) for (const day of KB.repeats.dates[t.id] || []) (events[day] ??= []).push({ t, kind: t.due ? 'due' : 'remind', future: true });
 	}
 	KB.calEvents = events; // for the day list phones open
-	if (KB.repeats?.range !== range || KB.repeats.seq !== KB.loadSeq) repeatsLoad(range); // upcoming repeats, fetched per month and board load
-	$('#cal-title').textContent = m.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-	let html = [0, 1, 2, 3, 4, 5, 6].map((i) => `<div class="dow">${new Date(2026, 1, i + 1).toLocaleDateString(undefined, { weekday: 'short' })}</div>`).join('');
-	for (let i = 0; i < 42; i++) {
-		const d    = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-		const key  = ymd(d);
-		const evs  = (events[key] || []).map(({ t, kind, future }) => {
-			const c    = tint(t.project_id);
-			const late = kind === 'due' && t.status !== 'done' && key < today && !future ? ' late' : '';
-			return `<div class="ev ${kind} ${t.status}${late}${future ? ' future' : ''}" data-id="${t.id}" data-kind="${kind}" title="#${t.id} ${esc(t.title)} (${esc(t.project)})${future ? `, repeats ${esc(t.repeat)}` : ''}">${c ? `<i class="dot" style="--c:${c}"></i>` : ''}${kind === 'remind' ? `<b>${t.remind_at.slice(11, 16)}</b>` : ''}<span>${esc(t.title)}</span></div>`;
-		}).join('');
-		html += `<div class="day${d.getMonth() !== m.getMonth() ? ' other' : ''}${key === today ? ' today' : ''}"><span class="num">${d.getDate()}</span><div class="evs" data-date="${key}">${evs}</div></div>`;
+	if (KB.repeats?.range !== range || KB.repeats.seq !== KB.loadSeq) repeatsLoad(range); // upcoming repeats, fetched per range and board load
+	$('#cal-title').textContent = title;
+	document.querySelectorAll('#cal-modes .cal-mode').forEach((b) => b.classList.toggle('on', b.dataset.calmode === mode));
+	const evHtml = (key, withDot = true) => (events[key] || []).map(({ t, kind, future }) => {
+		const c    = tint(t.project_id);
+		const late = kind === 'due' && t.status !== 'done' && key < today && !future ? ' late' : '';
+		return `<div class="ev ${kind} ${t.status}${late}${future ? ' future' : ''}" data-id="${t.id}" data-kind="${kind}" title="#${t.id} ${esc(t.title)} (${esc(t.project)})${future ? `, repeats ${esc(t.repeat)}` : ''}">${c && withDot ? `<i class="dot" style="--c:${c}"></i>` : ''}${kind === 'remind' ? `<b>${t.remind_at.slice(11, 16)}</b>` : ''}<span>${esc(t.title)}</span></div>`;
+	}).join('');
+	const grid = $('#cal-grid');
+	grid.className = 'cal-grid mode-' + mode;
+	if (mode === 'day' || mode === '3day' || mode === 'week') {
+		const n = mode === 'day' ? 1 : mode === '3day' ? 3 : 7;
+		let html = '';
+		for (let i = 0; i < n; i++) {
+			const d = add(D0, i), key = ymd(d);
+			html += `<div class="cal-col${key === today ? ' today' : ''}"><div class="cal-col-h">${d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' })}</div><div class="evs${n === 1 ? ' big' : ''}" data-date="${key}">${evHtml(key)}</div></div>`;
+		}
+		grid.innerHTML = html;
+	} else if (mode === 'year') {
+		const y = m.getFullYear();
+		let html = '';
+		for (let mo = 0; mo < 12; mo++) {
+			const first = new Date(y, mo, 1), days = new Date(y, mo + 1, 0).getDate(), lead = first.getDay();
+			let cells = '';
+			for (let i = 0; i < lead; i++) cells += '<span class="ycell empty"></span>';
+			for (let d = 1; d <= days; d++) {
+				const key = ymd(new Date(y, mo, d)), cnt = (events[key] || []).length;
+				cells += `<button type="button" class="ycell${cnt ? ' has' : ''}${key === today ? ' today' : ''}" data-yday="${key}" title="${key}${cnt ? `: ${cnt}` : ''}">${d}${cnt ? '<i></i>' : ''}</button>`;
+			}
+			html += `<div class="ycal"><div class="ycal-h">${first.toLocaleDateString('ru-RU', { month: 'long' })}</div><div class="ycal-grid">${cells}</div></div>`;
+		}
+		grid.innerHTML = html;
+		KB.calSort.forEach((s) => s.destroy());
+		KB.calSort = [];
+		return;
+	} else {
+		let html = [0, 1, 2, 3, 4, 5, 6].map((i) => `<div class="dow">${new Date(2026, 1, i + 1).toLocaleDateString('ru-RU', { weekday: 'short' })}</div>`).join('');
+		for (let i = 0; i < 42; i++) {
+			const d = add(from, i), key = ymd(d);
+			html += `<div class="day${d.getMonth() !== m.getMonth() ? ' other' : ''}${key === today ? ' today' : ''}"><span class="num">${d.getDate()}</span><div class="evs" data-date="${key}">${evHtml(key)}</div></div>`;
+		}
+		grid.innerHTML = html;
 	}
-	$('#cal-grid').innerHTML = html;
 	KB.calSort.forEach((s) => s.destroy());
 	KB.calSort = [...document.querySelectorAll('#cal-grid .evs')].map((el) => new Sortable(el, {
 		group: 'cal', sort: false, filter: '.future', animation: 150, delay: 150, delayOnTouchOnly: true, ghostClass: 'ghost',
@@ -521,6 +562,12 @@ function kbCalendar() {
 	}));
 }
 
+function kbCalSet(mode) {
+	KB.calMode = mode;
+	localStorage.setItem('kb_calmode', mode);
+	kbCalendar();
+}
+
 async function repeatsLoad(range) {
 	const seq  = KB.loadSeq;
 	const [from, to] = range.split(':');
@@ -530,7 +577,13 @@ async function repeatsLoad(range) {
 }
 
 function kbMonth(delta) {
-	KB.month = delta === 0 ? new Date(new Date().getFullYear(), new Date().getMonth(), 1) : new Date(KB.month.getFullYear(), KB.month.getMonth() + delta, 1);
+	const mode = kbCalMode(), m = KB.month;
+	if (delta === 0) KB.month = new Date();
+	else if (mode === 'day') KB.month = new Date(m.getFullYear(), m.getMonth(), m.getDate() + delta);
+	else if (mode === '3day') KB.month = new Date(m.getFullYear(), m.getMonth(), m.getDate() + 3 * delta);
+	else if (mode === 'week') KB.month = new Date(m.getFullYear(), m.getMonth(), m.getDate() + 7 * delta);
+	else if (mode === 'year') KB.month = new Date(m.getFullYear() + delta, m.getMonth(), m.getDate());
+	else KB.month = new Date(m.getFullYear(), m.getMonth() + delta, 1);
 	kbCalendar();
 }
 
@@ -2217,6 +2270,8 @@ function kbBind() {
 		if (act === 'color') return box.querySelectorAll('.swatch').forEach((el) => el.classList.toggle('on', el === e.target.closest('.swatch')));
 		if (act === 'save') guard(async () => { await api('PATCH', `/api/projects/${p.id}`, { description: box.querySelector('textarea').value, color: box.querySelector('.swatch.on')?.dataset.color ?? p.color ?? '' }); await kbLoad(); descRender(project(p.id)); toast('Project saved'); }); // kbLoad leaves an open edit alone, so close it here
 	});
+	$('#cal-modes')?.addEventListener('click', (e) => { const b = e.target.closest('[data-calmode]'); if (b) kbCalSet(b.dataset.calmode); });
+	$('#cal-grid').addEventListener('click', (e) => { const b = e.target.closest('[data-yday]'); if (b) { KB.month = new Date(b.dataset.yday + 'T00:00'); kbCalSet('day'); } });
 	$('#cal-prev').onclick  = () => kbMonth(-1);
 	$('#cal-next').onclick  = () => kbMonth(1);
 	$('#cal-today').onclick = () => kbMonth(0);

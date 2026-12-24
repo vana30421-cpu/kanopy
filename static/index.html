@@ -117,7 +117,15 @@
 				</div>
 			</section>
 			<section id="calendar" hidden>
-				<div class="cal-head"><h2 id="cal-title"></h2></div>
+				<div class="cal-head"><h2 id="cal-title"></h2>
+					<div class="cal-modes" id="cal-modes" role="tablist">
+						<button type="button" class="cal-mode" data-calmode="day">День</button>
+						<button type="button" class="cal-mode" data-calmode="3day">3 дня</button>
+						<button type="button" class="cal-mode" data-calmode="week">Неделя</button>
+						<button type="button" class="cal-mode" data-calmode="month">Месяц</button>
+						<button type="button" class="cal-mode" data-calmode="year">Год</button>
+					</div>
+				</div>
 				<div class="cal-grid" id="cal-grid"></div>
 			</section>
 			<section id="search" hidden>

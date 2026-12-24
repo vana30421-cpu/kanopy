@@ -992,3 +992,24 @@ html.ui-biggerid .card .id { font-size: .95rem; font-weight: 700; }
 .pal-t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pal-sub { color: var(--muted); font-size: .8rem; }
 .pal-empty { padding: .5rem; }
+
+/* Fornave: calendar modes */
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.cal-modes { display: flex; gap: .25rem; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: .2rem; }
+.cal-mode { padding: .3rem .6rem; font-size: .82rem; border-radius: 7px; background: transparent; border: 0; color: var(--muted); }
+.cal-mode.on { background: var(--accent); color: #fff; }
+.cal-grid.mode-day, .cal-grid.mode-3day, .cal-grid.mode-week { display: flex; gap: .5rem; align-items: stretch; }
+.cal-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .3rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .5rem; min-height: 60vh; }
+.cal-col.today { border-color: var(--accent); }
+.cal-col-h { font-size: .82rem; color: var(--muted); text-transform: capitalize; }
+.cal-col .evs { display: flex; flex-direction: column; gap: .3rem; flex: 1; }
+.cal-col .ev { position: static; }
+.cal-grid.mode-year { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; }
+.ycal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .5rem; }
+.ycal-h { font-size: .85rem; color: var(--muted); text-transform: capitalize; margin-bottom: .3rem; }
+.ycal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; }
+.ycell { position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: .72rem; background: transparent; border: 0; border-radius: 6px; color: var(--muted); }
+.ycell.has { color: var(--text); font-weight: 600; }
+.ycell.has i { position: absolute; bottom: 2px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+.ycell.today { outline: 1px solid var(--accent); }
+@media (max-width: 760px) { .cal-grid.mode-year { grid-template-columns: repeat(2, 1fr); } .cal-grid.mode-3day, .cal-grid.mode-week { overflow-x: auto; } .cal-col { min-width: 42vw; } }
