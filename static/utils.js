@@ -1037,31 +1037,54 @@ async function fileBlob(id) {
 
 async function fileUpload(files) {
 	const id   = KB.task.id;
-	const form = new FormData();
-	for (const f of files) form.append('file', f);
+	const name = files.length === 1 ? files[0].name : `${files.length} файл(ов)`;
+	const boundary = '----kanopy' + Math.random().toString(36).slice(2);
+	const enc = new TextEncoder();
+	const parts = []; // Blob-сегменты multipart-тела
+	const head = (f) => `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${(f.name || 'file').replace(/"/g, "'")}"\r\nContent-Type: ${f.type || 'application/octet-stream'}\r\n\r\n`;
+	for (const f of files) { parts.push(new Blob([head(f)])); parts.push(f); parts.push(new Blob(['\r\n'])); }
+	parts.push(new Blob([`--${boundary}--\r\n`]));
+	const total = parts.reduce((a, b) => a + b.size, 0);
+	let pos = 0, paused = false, cancelled = false, resume = null;
+	const bar = uploadBar(0, name, {
+		pause: () => { paused = !paused; bar._setState(paused); },
+		cancel: () => { cancelled = true; if (resume) resume(); bar.remove(); toast('Загрузка отменена'); }
+	});
+	const slice = async (off, len) => { // срез виртуального тела
+		const out = [];
+		let skip = off;
+		for (const part of parts) {
+			if (skip >= part.size) { skip -= part.size; continue; }
+			const take = Math.min(len, part.size - skip);
+			out.push(part.slice(skip, skip + take));
+			len -= take; skip = 0;
+			if (len <= 0) break;
+		}
+		return new Blob(out);
+	};
+	const body = new ReadableStream({
+		async pull(ctrl) {
+			if (cancelled) { ctrl.error(new Error('отменено')); return; }
+			while (paused) await new Promise((r) => { resume = r; });
+			if (cancelled) { ctrl.error(new Error('отменено')); return; }
+			if (pos >= total) { ctrl.close(); return; }
+			const chunk = await slice(pos, Math.min(65536, total - pos));
+			pos += chunk.size;
+			if (bar) uploadBar(Math.round(pos / total * 100), name, null, bar);
+			ctrl.enqueue(new Uint8Array(await chunk.arrayBuffer()));
+		},
+		cancel() { cancelled = true; }
+	});
 	await guard(async () => {
-		const name = files.length === 1 ? files[0].name : `${files.length} файл(ов)`;
-		const bar  = uploadBar(0, name);
-		const data = await new Promise((resolve, reject) => {
-			const xhr = new XMLHttpRequest();
-			xhr.open('POST', `/api/tasks/${id}/attachments`);
-			xhr.upload.onprogress = (e) => { if (e.lengthComputable) uploadBar(Math.round(e.loaded / e.total * 100), name); };
-			xhr.onload = () => {
-				let d = {};
-				try { d = JSON.parse(xhr.responseText || '{}'); } catch (e) {}
-				if (xhr.status >= 200 && xhr.status < 300) resolve(d);
-				else reject(new Error(d.error || (xhr.status === 413 ? 'файл слишком большой' : xhr.statusText || 'ошибка загрузки')));
-			};
-			xhr.onerror = () => reject(new Error('сеть недоступна'));
-			xhr.send(form);
-		});
+		const res = await fetch(`/api/tasks/${id}/attachments`, { method: 'POST', headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` }, body, duplex: 'half' });
+		const data = await res.json().catch(() => ({}));
 		if (bar) bar.remove();
+		if (cancelled) return;
+		if (!res.ok) throw new Error(data.error || (res.status === 413 ? 'файл слишком большой' : 'ошибка загрузки'));
 		if (KB.task?.id === id) await kbTaskSaved(data);
 		toast('Файл загружен');
 	});
 }
-
-
 
 /* ---------- Fornave: subtasks (checklist lines in the description) ---------- */
 function subItems(md) {
@@ -1091,15 +1114,31 @@ function subAdd(md, text) {
 }
 
 /* ---------- Fornave: attachments with a progress bar ---------- */
-function uploadBar(pct, name) {
-	let bar = document.querySelector('.upload-line');
+function uploadBar(pct, name, actions, existing) {
+	let bar = existing || document.querySelector('.upload-line');
 	if (!bar) {
 		bar = document.createElement('div');
 		bar.className = 'upload-line';
 		const files = document.querySelector('#drawer .files, #taskpage .files');
 		if (files) files.parentElement.insertBefore(bar, files); else document.body.appendChild(bar);
 	}
-	bar.innerHTML = `<div class="up-head"><span>${esc(name)}</span><b>${pct}%</b></div><div class="up-track"><i style="width:${pct}%"></i></div>`;
+	bar._setState = (p) => {
+		bar.classList.toggle('paused', p);
+		const b = bar.querySelector('[data-up-pause]');
+		if (b) b.textContent = p ? '▶ Продолжить' : '⏸ Пауза';
+	};
+	if (!bar.querySelector('.up-track')) {
+		bar.innerHTML = `<div class="up-head"><span class="up-name"></span><b class="up-pct">0%</b><span class="up-act"><button type="button" data-up-pause>⏸ Пауза</button><button type="button" data-up-cancel>✕ Отмена</button></span></div><div class="up-track"><i></i></div>`;
+		if (actions) {
+			bar.querySelector('[data-up-pause]').onclick = actions.pause;
+			bar.querySelector('[data-up-cancel]').onclick = actions.cancel;
+		} else {
+			bar.querySelector('.up-act').hidden = true;
+		}
+	}
+	bar.querySelector('.up-name').textContent = name;
+	bar.querySelector('.up-pct').textContent = pct + '%';
+	bar.querySelector('.up-track i').style.width = pct + '%';
 	return bar;
 }
 

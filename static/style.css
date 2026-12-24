@@ -1024,3 +1024,9 @@ html.ui-biggerid .card .id { font-size: .95rem; font-weight: 700; }
 /* Fornave: board summary */
 .stat-row { display: flex; justify-content: space-between; padding: .25rem 0; margin: 0; border-bottom: 1px solid var(--line); }
 .stat-row.bad b { color: #f87171; }
+
+/* Fornave: upload controls */
+.up-act { display: inline-flex; gap: .3rem; margin-left: auto; }
+.up-act button { padding: .15rem .45rem; font-size: .75rem; border-radius: 6px; background: var(--raised); border: 1px solid var(--line); color: var(--text); }
+.upload-line.paused .up-track i { opacity: .45; }
+.up-head { display: flex; align-items: center; gap: .5rem; }
