@@ -104,6 +104,7 @@
 					</span>
 					<button id="kb-activity" class="icon" title="Project activity" aria-label="Project activity" hidden><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
 					</span>
+					<button id="kb-report" class="icon" title="Отчёт за день" aria-label="Отчёт за день"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/></svg></button>
 					<button id="kb-select" class="icon" title="Select tasks" aria-label="Select tasks"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></button>
 					<button id="kb-new-task" class="icon primary" title="Новая задача (n)" aria-label="New task (n)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 				</div>
@@ -411,7 +412,7 @@
 			<h4 class="access-sub">People with access</h4>
 			<input id="access-filter" type="search" placeholder="Filter people" autocomplete="off" spellcheck="false" hidden>
 			<div id="access-list"></div>
-			<div class="row"><button type="button" id="access-report" class="ib">📊 Отчёт за день</button><span class="spacer"></span><button value="close">Готово</button></div>
+			<div class="row"><button value="close">Готово</button></div>
 		</form>
 	</dialog>
 	<dialog id="report-dlg" class="wide">
@@ -472,7 +473,7 @@
 				<ul>
 					<li>Слева список проектов. «All tasks» показывает все задачи сразу.</li>
 					<li>Порядок работы: сначала просроченные задачи, потом по сроку, потом по приоритету. При равном приоритете важнее та задача, что ниже в списке.</li>
-					<li>Кнопка «Отчёт за день» в окне «Поделиться» открывает подробный отчёт по доске: сводка, проекты, сделано сегодня, в работе, просрочено, на сегодня, неделя, создано сегодня и активность за день. Отчёт обновляется сам каждые 15 минут без перезагрузки страницы.</li>
+					<li>Кнопка «Отчёт за день» стоит в шапке рядом с «Поделиться». Она открывает отчёт: цифры по доске, таблица по проектам, доходы и балансы за день. Отчёт обновляется сам каждые 15 минут без перезагрузки страницы.</li>
 					<li>Кнопка с папкой и плюсом создаёт новый проект. Проект можно переименовать, вложить в другой, архивировать или удалить.</li>
 					<li>Кнопка «Поделиться» в шапке проекта открывает доступ другому человеку или команде.</li>
 				</ul>

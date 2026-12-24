@@ -422,14 +422,41 @@ function kbBar() {
 	$('#kb-archive').classList.toggle('on', !!p?.archived);
 }
 
+/* ---------- офлайн-очередь новых задач: интернет пропал — задача ждёт на телефоне и уходит сама ---------- */
+const OUTBOX_KEY = 'kb_outbox';
+function outboxGet() { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]'); } catch { return []; } }
+function outboxSet(q) { try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(q)); } catch {} }
+function outboxCount() { return outboxGet().length; }
+function outboxQueue(item) { const q = outboxGet(); q.push({ ...item, at: new Date().toISOString() }); outboxSet(q); }
+async function outboxFlush() {
+	const q = outboxGet();
+	if (!q.length || !navigator.onLine) return;
+	const left = [];
+	for (const item of q) {
+		try { await api('POST', '/api/tasks', { project_id: item.project_id, title: item.title, status: item.status || 'todo' }); }
+		catch (err) { left.push(item); }
+	}
+	outboxSet(left);
+	if (left.length !== q.length) { toast(`Отправлено задач из офлайна: ${q.length - left.length}`); await kbLoad().catch(() => {}); }
+}
+window.addEventListener('online', () => { outboxFlush().catch(() => {}); });
+setInterval(() => { if (outboxCount()) outboxFlush().catch(() => {}); }, 30000);
+
 async function kbNewTask(status = 'todo') {
 	const target = project(KB.project)?.role >= 2 ? project(KB.project) : inbox();
 	if (!target) return toast('Create a project first, or ask for editor access to one', true);
 	const title  = await ask({ title: 'New task', text: `In ${target.path}`, value: '', ok: 'Create' });
 	if (!title) return;
+	const body = { project_id: target.id, title, status };
+	if (navigator.onLine === false) { outboxQueue(body); return toast(`Нет сети: задача «${title}» сохранена, уйдёт на доску сама`, false); }
 	await guard(async () => {
-		const task = await api('POST', '/api/tasks', { project_id: target.id, title, status });
-		location.hash = taskHref(task.id);
+		try {
+			const task = await api('POST', '/api/tasks', body);
+			location.hash = taskHref(task.id);
+		} catch (err) {
+			outboxQueue(body);
+			toast(`Сеть пропала: задача «${title}» сохранена, уйдёт на доску сама`);
+		}
 	});
 }
 
@@ -1388,7 +1415,7 @@ function accountBind() {
 	$('#move-go').onclick = () => taskMoveGo('move');
 	$('#copy-go').onclick = () => taskMoveGo('copy');
 	$('#access-add').onclick = () => shareAdd();
-	$('#access-report').onclick = () => { $('#access-dlg').close(); reportOpen(); };
+	$('#kb-report').onclick = () => reportOpen();
 	$('#report-refresh').onclick = () => reportLoad(true);
 	$('#report-dlg').addEventListener('close', () => reportStop());
 	$('#access-dlg').addEventListener('close', () => guard(kbLoad)); // the avatars beside the project name pick up the change

@@ -93,37 +93,18 @@ def build_markdown(rep):
         add('- задач нет')
     add('')
 
-    sections = [
-        ('Сделано сегодня', 'done_today', 'Список задач, закрытых сегодня.'),
-        ('В работе сейчас', 'doing', 'Задачи в колонке «В работе».'),
-        ('Просрочено', 'overdue', 'Открытые задачи, срок которых уже прошёл.'),
-        ('На сегодня', 'due_today', 'Открытые задачи со сроком на сегодня.'),
-        ('Ближайшая неделя', 'week', 'Открытые задачи со сроком в следующие 7 дней.'),
-        ('Создано сегодня', 'created_today', 'Задачи, которые появились сегодня.'),
-    ]
-
-    for title, key, hint in sections:
-        items = rep[key]
-        add(f"## {title} ({len(items)})")
-        add('')
-        if not items:
-            add(f'- нет · {hint}')
-        else:
-            for task in items:
-                add(_md_line(task))
-        add('')
-
-    add(f"## Активность за день ({len(rep['activity'])})")
+    add(f"## Доходы и балансы за день")
     add('')
-    if not rep['activity']:
-        add('- событий нет')
+    if rep.get('finance'):
+        add(rep['finance'].strip())
+        add('')
+        if rep.get('finance_updated'):
+            add(f"_Обновлено: {rep['finance_updated']}_")
+        add('')
     else:
-        for ev in rep['activity'][:80]:
-            add(f"- {ev['at']} · {ev['actor']} · #{ev['task_id']} {ev['title']}: {ev['text']}")
-        if len(rep['activity']) > 80:
-            add(f"- … и ещё {len(rep['activity']) - 80} событий")
-    add('')
-    add(f"Комментариев за день: {len(rep['comments'])}.")
+        add('- пока нет данных: балансы и заработок ещё не внесены')
+        add('')
+
     return '\n'.join(lines)
 
 
@@ -262,5 +243,32 @@ async def daily_report(day: str = None) -> dict:
         'activity': activity,
         'comments': comments_today,
     }
+    rep['finance'] = ''
+    rep['finance_updated'] = ''
+    try:
+        async with kanban.connect() as db:
+            row = (await db.execute('SELECT body, updated FROM daily_finance WHERE day = ?', (day,))).fetchone()
+            if row:
+                rep['finance'] = row['body'] or ''
+                rep['finance_updated'] = row['updated'] or ''
+    except Exception:
+        pass
     rep['markdown'] = build_markdown(rep)
     return rep
+
+
+async def finance_save(day: str, body: str) -> dict:
+    '''Save the income and balances block (Markdown) for one day.'''
+
+    if day:
+        try:
+            date.fromisoformat(day)
+        except ValueError:
+            raise ValueError('day must look like YYYY-MM-DD')
+    else:
+        conf = await kanban.setting_values()
+        day = datetime.now(ZoneInfo(conf.get('timezone') or 'UTC')).strftime('%Y-%m-%d')
+    stamp = datetime.now(ZoneInfo((await kanban.setting_values()).get('timezone') or 'UTC')).strftime('%d.%m.%Y %H:%M:%S')
+    async with kanban.connect() as db:
+        await db.execute('INSERT INTO daily_finance (day, body, updated) VALUES (?, ?, ?) ON CONFLICT (day) DO UPDATE SET body = excluded.body, updated = excluded.updated', (day, body or '', stamp))
+    return {'ok': True, 'day': day, 'updated': stamp}

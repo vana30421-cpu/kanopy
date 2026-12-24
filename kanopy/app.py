@@ -955,6 +955,16 @@ async def api_report_daily() -> dict:
 	return await reports.daily_report(request.args.get('day') or None)
 
 
+@app.put('/api/report/finance')
+async def api_report_finance() -> dict:
+	'''Save the income and balances block (Markdown) for a day; admins only.'''
+
+	if not g.user.get('is_admin'):
+		raise PermissionError('admins only')
+	body = await json_body()
+	return await reports.finance_save(body.get('day') or '', body.get('body') or '')
+
+
 @app.get('/api/projects/<int:project_id>/activity')
 async def api_project_activity(project_id: int) -> dict:
 	'''Return task history across a project and its sub-projects, newest first, a page at a time.'''
