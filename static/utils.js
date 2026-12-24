@@ -2599,6 +2599,8 @@ function uiInit() {
 	if (rnApply) rnApply.addEventListener('click', () => { document.getElementById('rn-dlg').close(); kbBulkRenameApply(); });
 	const bulkRn = document.getElementById('bulk-rename');
 	if (bulkRn) bulkRn.addEventListener('click', kbBulkRename);
+	const smd = document.getElementById('stats-md');
+	if (smd) smd.addEventListener('click', kbStatsDownload);
 	const help = document.getElementById('nav-help');
 	if (help) help.addEventListener('click', () => { const d = document.getElementById('help-dlg'); if (d) d.showModal(); });
 	const dlg = document.getElementById('help-dlg');
@@ -2695,12 +2697,17 @@ function notifCheck() {
 	let changed = false;
 	for (const t of (KB.tasks || [])) {
 		if (t.status === 'done' || !t.remind_at) continue;
-		if (new Date(t.remind_at).getTime() > Date.now()) continue;
-		const key = t.id + ':' + t.remind_at;
+		const rm = new Date(t.remind_at).getTime();
+		const dueAt = t.due ? new Date(t.due.length > 10 ? t.due : t.due + 'T23:59').getTime() : 0;
+		const soon = dueAt && dueAt > Date.now() && dueAt - Date.now() <= 3600000;
+		if (rm > Date.now() && !soon) continue;
+		const key = 'due:' + t.id + ':' + t.due;
 		if (seen[key]) continue;
 		seen[key] = 1; changed = true;
+		const mins = soon ? Math.max(1, Math.round((dueAt - Date.now()) / 60000)) : 0;
+		const head = soon ? '⏰ Срок через ' + mins + ' мин: ' : 'Напоминание: ';
 		try {
-			const n = new Notification('Напоминание: ' + t.title, { body: (t.project || '') + (t.due ? ' · срок ' + t.due.replace('T', ' ') : ''), tag: key, icon: '/icons/icon-192.png' });
+			const n = new Notification(head + t.title, { body: (t.project || '') + (t.due ? ' · срок ' + t.due.replace('T', ' ') : ''), tag: key, icon: '/icons/icon-192.png' });
 			n.onclick = () => { window.focus(); location.hash = '#/task/' + t.id; };
 		} catch (e) {}
 	}
@@ -2722,7 +2729,8 @@ function palCommands() {
 		{ icon: '📦', title: 'Экспорт данных', run: () => location.hash = '#/settings/data' },
 		{ icon: '🔔', title: 'Уведомления', run: () => location.hash = '#/settings/notifications' },
 		{ icon: '⌨️', title: 'Горячие клавиши', run: () => kbKeysGuide() },
-		{ icon: '✏️', title: 'Массовое переименование', run: () => kbBulkRename() }
+		{ icon: '✏️', title: 'Массовое переименование', run: () => kbBulkRename() },
+		{ icon: '📊', title: 'Сводка доски', run: () => kbStatsOpen() }
 	];
 }
 function palRender(q) {
@@ -2828,6 +2836,51 @@ async function kbBulkRenameApply() {
 		await kbLoad();
 		toast(`Переименовано задач: ${n}`);
 	});
+}
+
+
+/* ---------- Fornave: board summary + markdown export ---------- */
+function kbStatsData() {
+	const today = ymd(new Date());
+	const tasks = (KB.tasks || []).filter((t) => t.status !== 'done' || true);
+	const open = tasks.filter((t) => t.status !== 'done');
+	const late = open.filter((t) => t.due && t.due.slice(0, 10) < today);
+	const todayDue = open.filter((t) => t.due && t.due.slice(0, 10) === today);
+	const weekEnd = ymd(new Date(Date.now() + 7 * 86400000));
+	const week = open.filter((t) => t.due && t.due.slice(0, 10) > today && t.due.slice(0, 10) <= weekEnd);
+	const byProject = {};
+	for (const t of open) { const k = t.project || '—'; byProject[k] = (byProject[k] || 0) + 1; }
+	return { total: tasks.length, todo: tasks.filter((t) => t.status === 'todo').length, doing: tasks.filter((t) => t.status === 'doing').length, done: tasks.filter((t) => t.status === 'done').length, late, todayDue, week, byProject };
+}
+function kbStatsMarkdown() {
+	const d = kbStatsData(), today = ymd(new Date());
+	let md = `# Сводка kanopy на ${today}\n\n`;
+	md += `Всего: ${d.total} · Сделать: ${d.todo} · В работе: ${d.doing} · Готово: ${d.done}\n\n`;
+	md += `Просрочено: ${d.late.length} · На сегодня: ${d.todayDue.length} · На неделю: ${d.week.length}\n\n`;
+	const sec = (name, list) => { md += `## ${name}\n`; if (!list.length) md += `- нет\n`; for (const t of list) md += `- #${t.id} ${t.title}${t.due ? ' — срок ' + t.due.replace('T', ' ') : ''}${t.description ? ' — ' + t.description.replace(/\n/g, ' ') : ''}\n`; md += `\n`; };
+	sec('Просрочено', d.late);
+	sec('На сегодня', d.todayDue);
+	sec('Ближайшая неделя', d.week);
+	md += `## Открытые по проектам\n` + Object.entries(d.byProject).sort((a, b) => b[1] - a[1]).map(([k, v]) => `- ${k}: ${v}`).join('\n') + '\n';
+	return md;
+}
+function kbStatsOpen() {
+	const box = document.getElementById('stats-body');
+	if (box) {
+		const d = kbStatsData();
+		const row = (l, v, cls) => `<p class="stat-row${cls ? ' ' + cls : ''}"><span>${l}</span><b>${v}</b></p>`;
+		box.innerHTML = row('Всего задач', d.total) + row('Сделать', d.todo) + row('В работе', d.doing) + row('Готово', d.done) + row('Просрочено', d.late.length, d.late.length ? 'bad' : '') + row('На сегодня', d.todayDue.length) + row('На неделю', d.week.length) + '<p class="dim small">Открытые по проектам: ' + Object.entries(d.byProject).sort((a, b) => b[1] - a[1]).map(([k, v]) => esc(k) + ' — ' + v).join(' · ') + '</p>';
+	}
+	const dlg = document.getElementById('stats-dlg');
+	if (dlg) dlg.showModal();
+}
+function kbStatsDownload() {
+	const blob = new Blob([kbStatsMarkdown()], { type: 'text/markdown;charset=utf-8' });
+	const a = document.createElement('a');
+	a.href = URL.createObjectURL(blob);
+	a.download = 'kanopy-svodka-' + ymd(new Date()) + '.md';
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 /* ---------- boot ---------- */
