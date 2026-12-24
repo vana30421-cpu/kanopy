@@ -422,6 +422,15 @@
 			<div class="row"><button type="button" id="report-refresh" class="ib">Обновить сейчас</button><span class="spacer"></span><button value="close" class="primary">Закрыть</button></div>
 		</form>
 	</dialog>
+	<dialog id="move-dlg">
+		<form method="dialog">
+			<h3>Задача</h3>
+			<p id="move-name" class="dim small"></p>
+			<label>Проект<select id="move-project"></select></label>
+			<p class="dim small">Выбери проект и нажми «Перенести» (задача уйдёт из этого проекта) или «Скопировать» (здесь останется, а в выбранном появится копия с описанием, приоритетом и сроком).</p>
+			<div class="row"><button type="button" id="copy-go" class="ib">Скопировать</button><button type="button" id="move-go" class="primary">Перенести</button><span class="spacer"></span><button value="close">Закрыть</button></div>
+		</form>
+	</dialog>
 	<section id="auth" hidden>
 		<form id="auth-form" class="auth-card" autocomplete="on">
 			<div class="auth-brand"><img class="logo" src="/icons/favicon.svg?v=4" alt=""><span>KANOPY</span></div>
@@ -449,6 +458,7 @@
 					<li>Три колонки: <b>Сделать</b>, <b>В работе</b>, <b>Готово</b>. Карточку можно перетащить мышкой между колонками.</li>
 					<li>Новая задача: кнопка «+» справа сверху или клавиша <kbd>n</kbd>.</li>
 					<li>Клик по карточке открывает задачу: описание, чек-листы, комментарии, файлы, срок, напоминание, повтор, приоритет.</li>
+					<li>В шапке открытой задачи есть кнопка со стрелками: она открывает выбор проекта, чтобы <b>скопировать</b> задачу или <b>перенести</b> её в другой проект.</li>
 				</ul>
 				<h4>Inbox (Входящие)</h4>
 				<ul>

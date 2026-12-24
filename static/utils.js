@@ -137,6 +137,8 @@ const KINDS  = { blocking: 'blocks', blocked: 'blocked by', subtask: 'subtask', 
 const PRIO   = ['нет', 'низкий', 'средний', 'высокий', 'срочно', 'сейчас'];
 
 const SVG = {
+	copy  : '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+	move  : '<svg viewBox="0 0 24 24"><path d="M4 7h10"/><path d="m11 4 3 3-3 3"/><path d="M20 17H10"/><path d="m13 14-3 3 3 3"/></svg>',
 	chat  : '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
 	reply : '<svg viewBox="0 0 24 24"><path d="M9 17 4 12l5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>',
 	link  : '<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>',
@@ -1383,6 +1385,8 @@ function accountBind() {
 		});
 	});
 	$('#kb-access').onclick = () => shareOpen();
+	$('#move-go').onclick = () => taskMoveGo('move');
+	$('#copy-go').onclick = () => taskMoveGo('copy');
 	$('#access-add').onclick = () => shareAdd();
 	$('#access-report').onclick = () => { $('#access-dlg').close(); reportOpen(); };
 	$('#report-refresh').onclick = () => reportLoad(true);
@@ -2048,6 +2052,7 @@ function kbDrawer() {
 				${at >= 0 ? `<span class="dim pos">${at + 1} / ${column.length} в «${STATUS[t.status]}»</span>` : ''}
 				${step(-1, SVG.prev, 'Previous')}${step(1, SVG.next, 'Next')}
 				<button class="icon" data-act="panel" title="Open in the side panel" aria-label="Open in the side panel">${SVG.panel}</button>
+				<button class="icon" data-act="move" title="Скопировать или перенести в другой проект" aria-label="Скопировать или перенести в другой проект">${SVG.move}</button>
 				<button class="icon danger" data-act="delete" title="Удалить задачу" aria-label="Удалить задачу">${SVG.trash}</button>
 			</header>
 			${title}
@@ -2062,6 +2067,7 @@ function kbDrawer() {
 			<span class="id">#${t.id}</span>
 			<span class="spacer"></span>
 			<button class="icon" data-act="expand" title="Open as a full page" aria-label="Open as a full page">${SVG.expand}</button>
+			<button class="icon" data-act="move" title="Скопировать или перенести в другой проект" aria-label="Скопировать или перенести в другой проект">${SVG.move}</button>
 			<button class="icon danger" data-act="delete" title="Удалить задачу" aria-label="Удалить задачу">${SVG.trash}</button>
 			<button class="icon" data-act="close" title="Close (Esc)" aria-label="Close">${SVG.x}</button>
 		</header>
@@ -2154,6 +2160,7 @@ async function kbAction(act, el) {
 		KB.commenting = true;
 		return guard(async () => { await api('POST', `/api/tasks/${t.id}/comments`, { body }).then((saved) => { input.value = ''; grow(input); return kbTaskSaved(saved); }); }).finally(() => { KB.commenting = false; });
 	}
+	if (act === 'move') return taskMoveDialog();
 	if (act === 'delete') {
 		if (!await ask({ title: 'Delete task?', text: `#${t.id} ${t.title}\nIt stays in the trash on the Settings page for 30 days.`, ok: 'Delete', danger: true })) return;
 		return guard(async () => {
@@ -2923,6 +2930,37 @@ function kbStatsDownload() {
 	a.download = 'kanopy-svodka-' + ymd(new Date()) + '.md';
 	a.click();
 	setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ---------- задача: скопировать или перенести в другой проект ---------- */
+function taskMoveDialog() {
+	const t = KB.task;
+	if (!t) return;
+	const dlg = $('#move-dlg'), sel = $('#move-project');
+	$('#move-name').textContent = `#${t.id} ${t.title}`;
+	sel.innerHTML = KB.projects.filter((p) => !p.archived || p.id === t.project_id).map((p) => `<option value="${p.id}"${p.id === t.project_id ? ' selected' : ''}>${esc(p.path)}</option>`).join('');
+	dlg.showModal();
+}
+
+async function taskMoveGo(kind) {
+	const t = KB.task, pid = +$('#move-project').value;
+	if (!t) return;
+	$('#move-dlg').close();
+	if (kind === 'move') {
+		if (pid === t.project_id) return toast('Задача уже в этом проекте');
+		return guard(async () => {
+			await api('PATCH', `/api/tasks/${t.id}`, { project_id: pid });
+			toast(`#${t.id} перенесена`);
+			location.hash = kbBase();
+			await kbLoad();
+		});
+	}
+	return guard(async () => {
+		const copy = await api('POST', '/api/tasks', { project_id: pid, title: t.title + ' (копия)', description: t.description, priority: t.priority, due: t.due });
+		toast(`Создана копия #${copy.id}`);
+		await kbLoad();
+		location.hash = `#/task/${copy.id}`;
+	});
 }
 
 /* ---------- отчёт за день: обновляется сам каждые 15 минут, без перезагрузки ---------- */
