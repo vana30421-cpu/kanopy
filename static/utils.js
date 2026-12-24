@@ -379,7 +379,9 @@ function kbCard(t) {
 	const due   = t.due ? t.due.slice(0, 10) : '';
 	const late  = due && t.status !== 'done' ? (due < today ? ' late' : due === today ? ' soon' : '') : '';
 	const proj  = KB.project === null || t.project_id !== KB.project ? `<span class="proj">${tint(t.project_id) ? `<i class="dot" style="--c:${tint(t.project_id)}"></i>` : ''}${esc(KB.project ? t.project.slice(project(KB.project).path.length + 1) : t.project)}</span>` : '';
+	const doneAt = t.status === 'done' && t.done_at ? new Date(t.done_at) : null; // finished cards show when they were finished, in local time
 	const foot  = [
+		doneAt ? `<span class="done-at" title="Выполнено ${doneAt.toLocaleString()}">${SVG.check}${doneAt.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' })} ${doneAt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</span>` : '',
 		...t.labels.map((l) => chip(l)),
 		due ? `<span class="due${late}">${SVG.clock}${new Date(due + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>` : '',
 		t.repeat ? `<span title="Repeats ${esc(t.repeat)}">${SVG.repeat}</span>` : '',
