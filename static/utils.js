@@ -130,11 +130,11 @@ const KB = {
 	collapsed : new Set(store('kbCollapsed') || [])
 };
 
-const STATUS = { todo: 'To-Do', doing: 'Doing', done: 'Done' };
+const STATUS = { todo: 'Сделать', doing: 'В работе', done: 'Готово' };
 const PREFS  = ['notify_remind', 'notify_due', 'notify_digest', 'notify_agent', 'notify_mention', 'notify_assign', 'notify_activity']; // which pushes go to your ntfy topic
 const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } };
 const KINDS  = { blocking: 'blocks', blocked: 'blocked by', subtask: 'subtask', parenttask: 'parent', related: 'related', duplicates: 'duplicates', duplicateof: 'duplicate of', precedes: 'precedes', follows: 'follows' };
-const PRIO   = ['none', 'low', 'medium', 'high', 'urgent', 'do now'];
+const PRIO   = ['нет', 'низкий', 'средний', 'высокий', 'срочно', 'сейчас'];
 
 const SVG = {
 	chat  : '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
@@ -378,7 +378,7 @@ function kbBoard() {
 
 function kbTitle() {
 	const p    = project(KB.project);
-	const page = { search: 'Search', settings: 'Settings', inbox: 'Inbox', task: 'Task', user: KB.profileName }[KB.view] || `${p ? p.title : 'All tasks'}${KB.view === 'activity' ? ' activity' : ''}`;
+	const page = { search: 'Поиск', settings: 'Настройки', inbox: 'Входящие', task: 'Задача', user: KB.profileName }[KB.view] || `${p ? p.title : 'All tasks'}${KB.view === 'activity' ? ' activity' : ''}`;
 	document.title = `${KB.task ? `#${KB.task.id} ${KB.task.title}` : page} · Kanopy`;
 }
 
@@ -392,7 +392,7 @@ function kbBar() {
 		if (i < parts.length - 1) span.className = 'dim';
 		$('#crumb').append(span);
 	});
-	const page = { search: 'Search', settings: 'Settings', inbox: 'Inbox', task: KB.task ? `Task #${KB.task.id}` : 'Task', user: KB.profileName }[KB.view];
+	const page = { search: 'Поиск', settings: 'Настройки', inbox: 'Входящие', task: KB.task ? `Задача #${KB.task.id}` : 'Задача', user: KB.profileName }[KB.view];
 	if (page) $('#crumb').textContent = page;
 	if (KB.view === 'activity') $('#crumb').insertAdjacentHTML('beforeend', '<span class="sep">/</span><span>Activity</span>');
 	const names = p && !page && KB.people?.project === p.id ? KB.people.names : []; // shown only once someone besides the owner can see it
@@ -546,7 +546,7 @@ function lblRender() {
 	$('#labels').innerHTML = [['Global', true], ['Mine', false]].map(([title, glob]) => {
 		const groups = {};
 		for (const l of KB.labels.filter((x) => x.global === glob)) (groups[l.name.split(':')[0]] ??= []).push(l);
-		return `<h3 class="lbl-scope">${title}</h3>` + (lblGroups(groups, !glob || KB.me?.is_admin) || '<p class="dim">No labels yet.</p>');
+		return `<h3 class="lbl-scope">${title}</h3>` + (lblGroups(groups, !glob || KB.me?.is_admin) || '<p class="dim">Меток пока нет.</p>');
 	}).join('');
 }
 
@@ -677,9 +677,9 @@ function emojiPick(input) {
 	const draw = () => {
 		const q = box.querySelector('input').value.trim().toLowerCase();
 		const hits = EMOJI.split('|').filter((e) => !q || e.slice(e.indexOf(' ') + 1).split(' ').some((w) => w.startsWith(q)));
-		box.querySelector('.emoji-grid').innerHTML = hits.map((e) => { const [ch, ...words] = e.split(' '); return `<button type="button" title="${esc(words.join(' '))}" data-emoji="${ch}">${ch}</button>`; }).join('') || '<p class="dim">No match.</p>';
+		box.querySelector('.emoji-grid').innerHTML = hits.map((e) => { const [ch, ...words] = e.split(' '); return `<button type="button" title="${esc(words.join(' '))}" data-emoji="${ch}">${ch}</button>`; }).join('') || '<p class="dim">Ничего не найдено.</p>';
 	};
-	box.innerHTML = '<input type="search" placeholder="Search emoji" autocomplete="off" spellcheck="false"><div class="emoji-grid"></div><div class="row"><button type="button" class="link-btn" data-emoji="">Clear</button></div>';
+	box.innerHTML = '<input type="search" placeholder="Поиск эмодзи" autocomplete="off" spellcheck="false"><div class="emoji-grid"></div><div class="row"><button type="button" class="link-btn" data-emoji="">Очистить</button></div>';
 	box.querySelector('input').oninput = draw;
 	box.onclick = (e) => { const b = e.target.closest('[data-emoji]'); if (!b) return; input.value = b.dataset.emoji; box.hidePopover(); };
 	draw();
@@ -719,7 +719,7 @@ async function bioLoad() {
 	const p    = await api('GET', `/api/users/${encodeURIComponent(KB.me.username)}/profile`);
 	form.elements.status_emoji.value = p.status?.emoji || '';
 	form.elements.status_text.value  = p.status?.text || '';
-	form.elements.status_clear.innerHTML = (p.status?.until ? `<option value="keep">Until ${esc(new Date(p.status.until).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }))}</option>` : '') + '<option value="">Never clear</option><option value="hour">Clear after 1 hour</option><option value="day">Clear at end of today</option><option value="week">Clear at end of this week</option>';
+	form.elements.status_clear.innerHTML = (p.status?.until ? `<option value="keep">Until ${esc(new Date(p.status.until).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }))}</option>` : '') + '<option value="">Не сбрасывать</option><option value="hour">Сбросить через час</option><option value="day">Сбросить в конце дня</option><option value="week">Сбросить в конце недели</option>';
 	form.elements.location.value = p.location;
 	form.elements.website.value  = p.website;
 	form.elements.pgp_key.value  = p.pgp?.key || '';
@@ -759,7 +759,7 @@ function descRender(p, editing = false) {
 		return input.focus();
 	}
 	box.innerHTML = `<div class="desc-head"><button class="desc-toggle${open ? ' open' : ''}" data-desc="toggle">${SVG.chev}<b>Description</b></button>${p.folder ? `<button type="button" class="desc-path" data-desc="folder" title="Your folder for this project (only you see it); click to change">${esc(p.folder)}</button>` : `<button type="button" class="icon small" data-desc="folder" title="Set your folder for this project" aria-label="Set your folder for this project">${SVG.folder}</button>`}<span class="spacer"></span><button class="icon small" data-desc="edit" title="Edit description and color" aria-label="Edit description and color">${SVG.edit}</button></div>` +
-		(open ? `<div class="markdown desc-body">${p.description.trim() ? mdHtml(p.description) : '<p class="dim">No description yet. Click the pencil to add one.</p>'}</div>` : narrow() && p.description.trim() ? `<div class="desc-body desc-peek" data-desc="more">${esc(new DOMParser().parseFromString(mdHtml(p.description), 'text/html').body.firstElementChild?.textContent.trim() ?? '')}</div>` : '');
+		(open ? `<div class="markdown desc-body">${p.description.trim() ? mdHtml(p.description) : '<p class="dim">Описания ещё нет. Нажми карандаш, чтобы добавить.</p>'}</div>` : narrow() && p.description.trim() ? `<div class="desc-body desc-peek" data-desc="more">${esc(new DOMParser().parseFromString(mdHtml(p.description), 'text/html').body.firstElementChild?.textContent.trim() ?? '')}</div>` : '');
 }
 
 
@@ -780,8 +780,8 @@ async function activityLoad(more = false) {
 	}).join('') + (day ? '</ul>' : '');
 	$('#activity').innerHTML = `<div class="activity-wrap">
 		<header class="inbox-head"><h2>Activity</h2><span class="dim">${esc(project(pid)?.path || '')} and its sub-projects</span></header>
-		${rows || '<p class="dim">No activity yet.</p>'}
-		${KB.activity.done ? '' : '<button class="more link-btn" id="activity-more">Show more</button>'}
+		${rows || '<p class="dim">Событий пока нет.</p>'}
+		${KB.activity.done ? '' : '<button class="more link-btn" id="activity-more">Показать ещё</button>'}
 	</div>`;
 }
 
@@ -792,9 +792,9 @@ let searchTimer;
 function searchFilters() {
 	const form = $('#search-filters');
 	const keep = (el, html) => { const v = el.value; el.innerHTML = html; el.value = [...el.options].some((o) => o.value === v) ? v : ''; };
-	keep(form.elements.project, '<option value="">All projects</option>' + KB.projects.map((p) => `<option value="${p.id}">${esc(p.path)}</option>`).join(''));
-	keep(form.elements.assignee, '<option value="">Anyone</option><option value="me">Me</option>' + KB.users.map((u) => `<option value="${esc(u.username)}">${esc(u.username)}</option>`).join(''));
-	keep(form.elements.label, '<option value="">Any label</option>' + KB.labels.map((l) => `<option value="${esc(l.name)}">${esc(l.name)}</option>`).join(''));
+	keep(form.elements.project, '<option value="">Все проекты</option>' + KB.projects.map((p) => `<option value="${p.id}">${esc(p.path)}</option>`).join(''));
+	keep(form.elements.assignee, '<option value="">Кто угодно</option><option value="me">Я</option>' + KB.users.map((u) => `<option value="${esc(u.username)}">${esc(u.username)}</option>`).join(''));
+	keep(form.elements.label, '<option value="">Любая метка</option>' + KB.labels.map((l) => `<option value="${esc(l.name)}">${esc(l.name)}</option>`).join(''));
 }
 
 async function searchRun() {
@@ -807,8 +807,8 @@ async function searchRun() {
 	const who    = form.elements.assignee.value === 'me' ? KB.me.username : form.elements.assignee.value;
 	const params = new URLSearchParams({ q, assignee: who, project: form.elements.project.value, label: form.elements.label.value, priority: form.elements.priority.value, due: form.elements.due.value, sort: form.elements.sort.value, status: status.length === 3 ? '' : status.join(','), fields: fields.join(',') });
 	const narrow = params.get('assignee') || params.get('project') || params.get('label') || params.get('priority') !== '0' || params.get('due') || params.get('status');
-	if (!q && !narrow) return box.innerHTML = '<p class="dim">Type to search every task, or pick a filter to list tasks.</p>';
-	if (!status.length) return box.innerHTML = '<p class="dim">Pick at least one status.</p>';
+	if (!q && !narrow) return box.innerHTML = '<p class="dim">Напиши слова для поиска или выбери фильтр, чтобы увидеть задачи.</p>';
+	if (!status.length) return box.innerHTML = '<p class="dim">Выбери хотя бы один статус.</p>';
 	const query = params.toString();
 	searchRun.last = query;
 	const { results, total } = await api('GET', `/api/search?${query}`);
@@ -823,7 +823,7 @@ async function searchRun() {
 			${r.snippet ? `<div class="snip"><span class="dim">${r.where}:</span> ${mark(r.snippet)}</div>` : ''}
 			${r.labels.length ? `<div class="hit-labels">${r.labels.map((l) => chip(l)).join('')}</div>` : ''}
 		</a>`;
-	}).join('') : '<p class="dim">No matches.</p>';
+	}).join('') : '<p class="dim">Совпадений нет.</p>';
 }
 
 
@@ -861,7 +861,7 @@ function usersFilter() { // the users matching the filter box, 100 at a time; sc
 function usersMore() {
 	const next = KB.usersMatch.slice(KB.usersShown, KB.usersShown + 100);
 	KB.usersShown += next.length;
-	$('#users').insertAdjacentHTML('beforeend', next.map((u) => `<div class="user-row" data-name="${esc(u.username)}"><span class="user-name">${avatar(u.username)}<b>${esc(u.username)}</b>${u.is_admin ? '<small class="pill">admin</small>' : ''}</span><span class="dim" title="${new Date(u.created).toLocaleString()}">joined ${ago(u.created)}</span>${u.id === KB.me.id ? '' : `<span class="row-acts">${KB.me.passwords ? `<button type="button" class="link-btn" data-user-act="reset" data-id="${u.id}" data-name="${esc(u.username)}">Reset password</button><button type="button" class="link-btn" data-user-act="2fa" data-id="${u.id}" data-name="${esc(u.username)}">Reset 2FA</button>` : ''}<button type="button" class="icon small danger" data-user-act="delete" data-id="${u.id}" data-name="${esc(u.username)}" title="Delete ${esc(u.username)}" aria-label="Delete ${esc(u.username)}">${SVG.trash}</button></span>`}</div>`).join('') || (KB.usersShown ? '' : '<p class="dim">No users match.</p>'));
+	$('#users').insertAdjacentHTML('beforeend', next.map((u) => `<div class="user-row" data-name="${esc(u.username)}"><span class="user-name">${avatar(u.username)}<b>${esc(u.username)}</b>${u.is_admin ? '<small class="pill">admin</small>' : ''}</span><span class="dim" title="${new Date(u.created).toLocaleString()}">joined ${ago(u.created)}</span>${u.id === KB.me.id ? '' : `<span class="row-acts">${KB.me.passwords ? `<button type="button" class="link-btn" data-user-act="reset" data-id="${u.id}" data-name="${esc(u.username)}">Reset password</button><button type="button" class="link-btn" data-user-act="2fa" data-id="${u.id}" data-name="${esc(u.username)}">Reset 2FA</button>` : ''}<button type="button" class="icon small danger" data-user-act="delete" data-id="${u.id}" data-name="${esc(u.username)}" title="Delete ${esc(u.username)}" aria-label="Delete ${esc(u.username)}">${SVG.trash}</button></span>`}</div>`).join('') || (KB.usersShown ? '' : '<p class="dim">Пользователи не найдены.</p>'));
 }
 
 function invitesShow(on) { // with open signup nobody needs an invite, so the card is just Users
@@ -949,10 +949,10 @@ function bulkBar() {
 	const used  = [...new Set(tasks.flatMap((t) => t.labels))].sort();
 	$('#bulk-count').textContent = `${KB.picked.size} selected`;
 	$('#bulk-status').value = '';
-	$('#bulk-project').innerHTML = '<option value="">Move to project</option>' + KB.projects.filter((p) => !p.archived).map((p) => `<option value="${p.id}">${esc(p.path)}</option>`).join('');
+	$('#bulk-project').innerHTML = '<option value="">Переместить в проект</option>' + KB.projects.filter((p) => !p.archived).map((p) => `<option value="${p.id}">${esc(p.path)}</option>`).join('');
 	$('#bulk-labels').innerHTML = KB.labels.map((l) => `<option value="${esc(l.name)}">`).join('');
 	$('#bulk-label').value = '';
-	$('#bulk-unlabel').innerHTML = '<option value="">Remove label</option>' + used.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+	$('#bulk-unlabel').innerHTML = '<option value="">Убрать метку</option>' + used.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
 	$('#bulk-unlabel').disabled = !used.length;
 	document.body.style.setProperty('--bulk-h', bar.offsetHeight + 'px'); // the card lists leave this much room so the bar never covers the last card
 }
@@ -1507,12 +1507,12 @@ function inboxRender(data) {
 	meRender();
 	const icon = { mention: '@', assign: '→', activity: '•' };
 	$('#inbox').innerHTML = `<div class="inbox-wrap">
-		<header class="inbox-head"><h2>Inbox</h2><span class="dim">${data.unread} unread</span><span class="spacer"></span>${data.unread ? '<button id="inbox-read">Mark all read</button>' : ''}</header>
+		<header class="inbox-head"><h2>Inbox</h2><span class="dim">${data.unread} unread</span><span class="spacer"></span>${data.unread ? '<button id="inbox-read">Прочитать всё</button>' : ''}</header>
 		${data.notifications.map((n) => `<a class="note${n.read ? '' : ' unread'}" data-id="${n.id}" href="${n.task_id ? `#/task/${n.task_id}${n.comment_id ? `/c/${n.comment_id}` : ''}` : '#/inbox'}">
 			<span class="note-kind k-${n.kind}">${icon[n.kind] || '•'}</span>
 			<span class="note-body"><span class="note-text">${esc(n.text)}</span>${n.title ? `<span class="dim note-title">${esc(n.title)}</span>` : ''}</span>
 			<span class="dim note-time">${new Date(n.created).toLocaleString()}</span>
-		</a>`).join('') || '<p class="dim">Nothing yet. Mentions, assignments and activity on your tasks show up here.</p>'}
+		</a>`).join('') || '<p class="dim">Пока пусто. Здесь появятся упоминания, назначения и события по твоим задачам.</p>'}
 	</div>`;
 }
 
@@ -1594,7 +1594,7 @@ function teamsRender() {
 		</span></div>
 		<div class="team-members">${t.members.map((m) => `<span class="person">${avatar(m.username)}${esc(m.username)}${m.owner ? ' <small>owner</small>' : ''}${t.owner && m.id !== KB.me.id ? `<button type="button" class="link-btn" data-team="${m.owner ? 'demote' : 'promote'}" data-user="${m.id}">${m.owner ? 'make member' : 'make owner'}</button><button type="button" data-team="remove" data-user="${m.id}" aria-label="Remove">${SVG.x}</button>` : ''}</span>`).join('')}</div>
 		${t.owner && t.webhook_error ? `<small class="team-hook-error">Webhook send failed ${ago(t.webhook_failed)}: ${esc(t.webhook_error)}</small>` : ''}
-	</div>`).join('') || '<p class="dim">You are not in any team yet.</p>';
+	</div>`).join('') || '<p class="dim">Ты пока не в одной команде.</p>';
 }
 
 function hookAsk(team) { // the team webhook dialog: resolves to { url, format }, url '' to delete it, or null when cancelled
@@ -1657,19 +1657,19 @@ function webhookHost(url) {
 }
 
 function tokProjects() {
-	$('.tok-list').innerHTML = KB.projects.filter((p) => p.role).map((p) => `<label><input type="checkbox" value="${p.id}">${esc(p.path)}</label>`).join('') || '<p class="dim">No projects yet.</p>';
+	$('.tok-list').innerHTML = KB.projects.filter((p) => p.role).map((p) => `<label><input type="checkbox" value="${p.id}">${esc(p.path)}</label>`).join('') || '<p class="dim">Проектов пока нет.</p>';
 	$('.tok-proj summary').textContent = 'All projects';
 }
 
 function tokensRender(tokens) {
 	const ROLE = { viewer: 'read-only', editor: 'editor', manager: 'manager' };
-	$('#tokens').innerHTML = tokens.length ? '<div class="tok-row tok-labels"><span>Token</span><span>Created</span><span>Last used</span><span>Expires</span><span></span></div>' + tokens.map((t) => `<div class="tok-row"><span class="tok-name"><b>${esc(t.name)}</b>${ROLE[t.role] ? `<small class="pill">${ROLE[t.role]}</small>` : ''}${t.projects.length ? `<small class="pill off" title="${esc(t.projects.join(', '))}">${t.projects.length === 1 ? esc(t.projects[0]) : `${t.projects.length} projects`}</small>` : ''}</span><span class="dim" title="${new Date(t.created).toLocaleString()}">${ago(t.created)}</span><span class="dim"${t.used ? ` title="${new Date(t.used).toLocaleString()}"` : ''}>${t.used ? ago(t.used) : 'never'}</span><span class="${t.expires && t.expires < new Date().toISOString() ? 'expired' : 'dim'}"${t.expires ? ` title="${new Date(t.expires).toLocaleString()}"` : ''}>${!t.expires ? 'never' : t.expires < new Date().toISOString() ? 'expired' : ago(t.expires)}</span><button type="button" class="link-btn danger" data-token="${t.id}">Revoke</button></div>`).join('') : '<p class="dim">No tokens yet.</p>';
+	$('#tokens').innerHTML = tokens.length ? '<div class="tok-row tok-labels"><span>Token</span><span>Created</span><span>Last used</span><span>Expires</span><span></span></div>' + tokens.map((t) => `<div class="tok-row"><span class="tok-name"><b>${esc(t.name)}</b>${ROLE[t.role] ? `<small class="pill">${ROLE[t.role]}</small>` : ''}${t.projects.length ? `<small class="pill off" title="${esc(t.projects.join(', '))}">${t.projects.length === 1 ? esc(t.projects[0]) : `${t.projects.length} projects`}</small>` : ''}</span><span class="dim" title="${new Date(t.created).toLocaleString()}">${ago(t.created)}</span><span class="dim"${t.used ? ` title="${new Date(t.used).toLocaleString()}"` : ''}>${t.used ? ago(t.used) : 'never'}</span><span class="${t.expires && t.expires < new Date().toISOString() ? 'expired' : 'dim'}"${t.expires ? ` title="${new Date(t.expires).toLocaleString()}"` : ''}>${!t.expires ? 'never' : t.expires < new Date().toISOString() ? 'expired' : ago(t.expires)}</span><button type="button" class="link-btn danger" data-token="${t.id}">Revoke</button></div>`).join('') : '<p class="dim">Токенов пока нет.</p>';
 }
 
 async function trashLoad() {
 	const data = await api('GET', '/api/trash');
 	$('#trash-days').textContent = data.days;
-	$('#trash').innerHTML = data.trash.length ? '<div class="trash-row tok-labels"><span>Task</span><span>Project</span><span>Deleted by</span><span>Deleted</span><span></span></div>' + data.trash.map((t) => `<div class="trash-row"><b>#${t.task_id} ${esc(t.title)}</b><span class="dim">${esc(t.project)}</span><span class="dim">${esc(t.deleted_by)}</span><span class="dim" title="${new Date(t.deleted).toLocaleString()}">${ago(t.deleted)}</span><button type="button" class="link-btn" data-trash="${t.id}">Restore</button></div>`).join('') : '<p class="dim">Trash is empty.</p>';
+	$('#trash').innerHTML = data.trash.length ? '<div class="trash-row tok-labels"><span>Task</span><span>Project</span><span>Deleted by</span><span>Deleted</span><span></span></div>' + data.trash.map((t) => `<div class="trash-row"><b>#${t.task_id} ${esc(t.title)}</b><span class="dim">${esc(t.project)}</span><span class="dim">${esc(t.deleted_by)}</span><span class="dim" title="${new Date(t.deleted).toLocaleString()}">${ago(t.deleted)}</span><button type="button" class="link-btn" data-trash="${t.id}">Restore</button></div>`).join('') : '<p class="dim">Корзина пуста.</p>';
 }
 
 async function usersLoad() {
@@ -1678,7 +1678,7 @@ async function usersLoad() {
 	KB.users = users.users;
 	$('#users-count').textContent = `(${KB.users.length})`;
 	usersFilter();
-	$('#invites').innerHTML = invites.invites.map((i) => `<div class="row-item"><span title="${new Date(i.created).toLocaleString()}">Created ${ago(i.created)}</span><span class="dim">${i.used ? `used by ${esc(i.used_by || 'a deleted user')}` : i.expires < now ? 'expired' : `pending, expires ${ago(i.expires)}`}</span><span class="spacer"></span>${!i.used && i.expires >= now ? `<button type="button" class="link-btn danger" data-invite="${i.id}">Revoke</button>` : ''}</div>`).join('') || '<p class="dim">No invites yet.</p>';
+	$('#invites').innerHTML = invites.invites.map((i) => `<div class="row-item"><span title="${new Date(i.created).toLocaleString()}">Created ${ago(i.created)}</span><span class="dim">${i.used ? `used by ${esc(i.used_by || 'a deleted user')}` : i.expires < now ? 'expired' : `pending, expires ${ago(i.expires)}`}</span><span class="spacer"></span>${!i.used && i.expires >= now ? `<button type="button" class="link-btn danger" data-invite="${i.id}">Revoke</button>` : ''}</div>`).join('') || '<p class="dim">Приглашений пока нет.</p>';
 }
 
 
@@ -1849,12 +1849,12 @@ function kbDrawer() {
 			</section>`;
 	const desc = `<section>
 				<h4>Description <button class="icon small" data-act="edit-desc" title="Edit description" aria-label="Edit description">${SVG.edit}</button></h4>
-				<div class="markdown desc">${t.description.trim() ? mdHtml(t.description) : '<p class="dim">No description</p>'}</div>
+				<div class="markdown desc">${t.description.trim() ? mdHtml(t.description) : '<p class="dim">Нет описания</p>'}</div>
 			</section>`;
 	const files = `<section>
 				<h4>Attachments <button class="icon small" data-act="attach" title="Attach files (or drop them here)" aria-label="Attach files">${SVG.plus}</button></h4>
 				<input type="file" class="file-input" multiple hidden>
-				<ul class="files">${t.attachments.map((a) => `<li data-id="${a.id}" data-name="${esc(a.name)}" data-mime="${esc(a.mime)}">${a.mime.startsWith('image/') ? '<img class="thumb" alt="">' : `<span class="ficon">${SVG.clip}</span>`}<button class="fname link-btn" data-act="open-file" title="Open">${esc(a.name)}</button><span class="dim fsize">${size(a.size)}</span><button class="icon small" data-act="save-file" title="Download" aria-label="Download">${SVG.down}</button><button class="icon small" data-act="del-file" title="Delete" aria-label="Delete">${SVG.x}</button></li>`).join('') || '<li class="dim empty">Drop files here or click +</li>'}</ul>
+				<ul class="files">${t.attachments.map((a) => `<li data-id="${a.id}" data-name="${esc(a.name)}" data-mime="${esc(a.mime)}">${a.mime.startsWith('image/') ? '<img class="thumb" alt="">' : `<span class="ficon">${SVG.clip}</span>`}<button class="fname link-btn" data-act="open-file" title="Open">${esc(a.name)}</button><span class="dim fsize">${size(a.size)}</span><button class="icon small" data-act="save-file" title="Download" aria-label="Download">${SVG.down}</button><button class="icon small" data-act="del-file" title="Delete" aria-label="Delete">${SVG.x}</button></li>`).join('') || '<li class="dim empty">Перетащи файлы сюда или нажми +</li>'}</ul>
 			</section>`;
 	const links = `<section>
 				<h4>Links</h4>
@@ -2409,7 +2409,7 @@ function linkSuggest() {
 			<span class="sugg-text"><span class="title">${esc(t.title)}</span><span class="proj">${c ? `<i class="dot" style="--c:${c}"></i>` : ''}${esc(t.project)}</span></span>
 			<span class="st st-${t.status}">${STATUS[t.status]}</span>
 		</button>`;
-	}).join('') || '<p class="dim">No matching tasks</p>';
+	}).join('') || '<p class="dim">Подходящих задач нет</p>';
 	box.hidden = false;
 }
 
