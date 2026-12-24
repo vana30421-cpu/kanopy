@@ -272,7 +272,13 @@ async def attachment_add(task_id: int, name: str, mime: str, data: bytes) -> dic
 
 	async with connect() as db:
 		await need_task(db, task_id, EDIT)
-		await db.execute('INSERT INTO attachments (task_id, name, mime, size, data, created) VALUES (?, ?, ?, ?, ?, ?)', (task_id, name, mime if mime in SAFE_MIME else 'application/octet-stream', len(data), data, now()))
+		mime = mime if mime in SAFE_MIME else 'application/octet-stream'
+		CHUNK = 2 * 1024 * 1024 # Render Postgres drops one huge parameter, so a big file is appended in pieces
+		pieces = [data[i:i + CHUNK] for i in range(0, len(data), CHUNK)] or [b'']
+		cur = await db.execute('INSERT INTO attachments (task_id, name, mime, size, data, created) VALUES (?, ?, ?, ?, ?, ?)', (task_id, name, mime, len(data), pieces[0], now()))
+		att_id = cur.lastrowid
+		for piece in pieces[1:]:
+			await db.execute('UPDATE attachments SET data = data || ? WHERE id = ?', (piece, att_id))
 		await record(db, task_id, 'attachment', None, name)
 		await touch(db, task_id)
 
