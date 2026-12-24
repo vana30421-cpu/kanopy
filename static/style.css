@@ -939,3 +939,25 @@ a.pf-row:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)
 	.pf-fp { flex-basis: 100%; }
 } /* a phone: a smaller avatar at the top, the fingerprint on its own line above the buttons */
 @media (pointer: coarse) { .pf-links > * { min-width: 30px !important; min-height: 30px !important; } .acct-row .icon.small { min-width: 38px; min-height: 38px; } }
+
+/* Fornave: interface settings */
+html[data-ui-fs="13"] { font-size: 13px; }
+html[data-ui-fs="13"] body { font-size: 13px; }
+html[data-ui-fs="17"] { font-size: 17px; }
+html[data-ui-fs="17"] body { font-size: 17px; }
+html.ui-compact .card { padding: .4rem .55rem; }
+html.ui-compact .cards { gap: .3rem; }
+html.ui-compact .card .foot { margin-top: .25rem; }
+html.ui-hideid .card .id { display: none; }
+html.ui-hidecount .column > header .count { display: none; }
+html.ui-nostrike .column[data-status="done"] .card .title { color: var(--text); text-decoration: none; }
+html.ui-nomotion *, html.ui-nomotion *::before, html.ui-nomotion *::after { transition: none !important; animation: none !important; }
+html.ui-biggerid .card .id { font-size: .95rem; font-weight: 700; }
+
+/* Fornave: help */
+#help-dlg { max-width: 720px; }
+#help-dlg .help-body { max-height: 70vh; overflow-y: auto; line-height: 1.55; }
+#help-dlg h4 { margin: 1rem 0 .3rem; color: var(--accent); }
+#help-dlg ul { margin: .2rem 0 .6rem; padding-left: 1.2rem; }
+#help-dlg kbd { background: var(--code); border: 1px solid var(--line); border-radius: 5px; padding: .05rem .35rem; font-family: var(--mono); font-size: .85em; }
+#help-dlg code { font-family: var(--mono); font-size: .85em; }

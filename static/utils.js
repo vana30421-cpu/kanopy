@@ -2428,6 +2428,47 @@ function kbKey(e) {
 }
 
 
+
+/* ---------- Fornave: interface settings & help ---------- */
+const UI_KEYS = ['fs', 'accent', 'compact', 'hideid', 'hidecount', 'nostrike', 'nomotion', 'biggerid'];
+const UI_DEF  = { fs: '15', accent: '', compact: false, hideid: false, hidecount: false, nostrike: false, nomotion: false, biggerid: false };
+const UI_ACC  = { '': ['#a78bfa', '#f472b6'], pink: ['#f472b6', '#fb7185'], blue: ['#60a5fa', '#818cf8'], green: ['#4ade80', '#22d3ee'], orange: ['#fb923c', '#f472b6'], red: ['#f87171', '#fb923c'], cyan: ['#22d3ee', '#a78bfa'] };
+let uiSet = { ...UI_DEF };
+try { uiSet = { ...UI_DEF, ...JSON.parse(localStorage.getItem('kb_ui') || '{}') }; } catch (e) {}
+
+function uiApply() {
+	const h = document.documentElement;
+	h.dataset.uiFs = uiSet.fs;
+	for (const k of ['compact', 'hideid', 'hidecount', 'nostrike', 'nomotion', 'biggerid']) h.classList.toggle('ui-' + k, !!uiSet[k]);
+	const [a, b] = UI_ACC[uiSet.accent] || UI_ACC[''];
+	h.style.setProperty('--accent', a);
+	h.style.setProperty('--accent2', b);
+	try { localStorage.setItem('kb_ui', JSON.stringify(uiSet)); } catch (e) {}
+}
+
+function uiSync() {
+	const set = (id, val) => { const el = document.getElementById(id); if (el) el.checked = val; };
+	const sel = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+	sel('ui-fs', uiSet.fs); sel('ui-accent', uiSet.accent);
+	set('ui-compact', uiSet.compact); set('ui-hideid', uiSet.hideid); set('ui-hidecount', uiSet.hidecount);
+	set('ui-nostrike', uiSet.nostrike); set('ui-nomotion', uiSet.nomotion); set('ui-biggerid', uiSet.biggerid);
+}
+
+function uiInit() {
+	uiApply();
+	uiSync();
+	const sel = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('change', () => { uiSet[key] = el.value; uiApply(); }); };
+	sel('ui-fs', 'fs'); sel('ui-accent', 'accent');
+	const chk = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('change', () => { uiSet[key] = el.checked; uiApply(); }); };
+	chk('ui-compact', 'compact'); chk('ui-hideid', 'hideid'); chk('ui-hidecount', 'hidecount'); chk('ui-nostrike', 'nostrike'); chk('ui-nomotion', 'nomotion'); chk('ui-biggerid', 'biggerid');
+	const reset = document.getElementById('ui-reset');
+	if (reset) reset.addEventListener('click', () => { uiSet = { ...UI_DEF }; uiApply(); uiSync(); toast('Настройки интерфейса сброшены'); });
+	const help = document.getElementById('nav-help');
+	if (help) help.addEventListener('click', () => { const d = document.getElementById('help-dlg'); if (d) d.showModal(); });
+	const dlg = document.getElementById('help-dlg');
+	if (dlg) dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+}
+
 /* ---------- boot ---------- */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -2438,6 +2479,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		if (m && (KB.users || []).some((u) => u.username === m[1])) return { type: 'mention', raw: m[0], name: m[1] };
 	}, renderer: (t) => `<a href="#/user/${t.name}">@${t.name}</a>` }] });
 	kbBind();
+	uiInit();
 	$('#toggle').onclick = () => {
 		if (narrow()) return $('#app').classList.toggle('open');
 		$('#app').classList.toggle('collapsed');

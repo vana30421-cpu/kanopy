@@ -1,4 +1,4 @@
-<!-- kanopy - Developed by acidvegas in HTML (https://github.com/acidvegas) -->
+<!-- kanopy fork for Fornave -->
 <!-- static/index.html -->
 
 <!doctype html>
@@ -67,6 +67,7 @@
 				<div class="tools">
 					<a id="nav-inbox" class="icon-link" href="#/inbox" title="Inbox" aria-label="Inbox"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><b class="badge" hidden></b></a>
 					<a id="nav-search" class="icon-link" href="#/search" title="Search all tasks" aria-label="Search all tasks"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></a>
+					<button id="nav-help" class="icon-link" title="Справка" aria-label="Справка"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg></button>
 					<a id="nav-settings" class="icon-link" href="#/settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
 					<button id="kb-new-project" class="icon" title="New project" aria-label="New project"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></svg></button>
 				</div>
@@ -77,7 +78,7 @@
 			</nav>
 			<input id="kb-filter" type="search" placeholder="Filter  #id  host:pi  team:x  /" autocomplete="off" spellcheck="false">
 			<nav id="kb-tree" aria-label="Projects"></nav>
-			<footer class="credit"><a href="https://github.com/acidvegas" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Developed by acidvegas</a></footer>
+			<footer class="credit"><span>Разработано Fornave</span></footer>
 		</aside>
 		<div id="scrim"></div>
 		<main id="main">
@@ -195,6 +196,22 @@
 						</div>
 						<footer class="card-foot"><button type="button" id="me-test" class="ib"><svg class="si" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Send test push</button><button type="submit" class="primary ib"><svg class="si" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Save</button></footer>
 					</form>
+					<div class="set-card" id="set-ui" data-tab="account">
+						<header class="card-head"><div><h2><svg class="si" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="19" cy="16" r="2.5"/></svg>Интерфейс</h2><p>Как выглядит доска. Эти настройки хранятся в этом браузере.</p></div></header>
+						<div class="set-grid">
+							<label>Размер текста<select id="ui-fs"><option value="13">Мелкий</option><option value="15">Обычный</option><option value="17">Крупный</option></select></label>
+							<label>Цвет акцента<select id="ui-accent"><option value="">Фиолетовый (по умолчанию)</option><option value="pink">Розовый</option><option value="blue">Синий</option><option value="green">Зелёный</option><option value="orange">Оранжевый</option><option value="red">Красный</option><option value="cyan">Бирюзовый</option></select></label>
+						</div>
+						<div class="toggles">
+							<label class="toggle"><input type="checkbox" id="ui-compact"><span class="sw"></span><span class="txt"><b>Компактные карточки</b><small>Меньше отступов, больше задач на экране</small></span></label>
+							<label class="toggle"><input type="checkbox" id="ui-hideid"><span class="sw"></span><span class="txt"><b>Скрыть номер задачи</b><small>Не показывать #12 на карточках</small></span></label>
+							<label class="toggle"><input type="checkbox" id="ui-hidecount"><span class="sw"></span><span class="txt"><b>Скрыть счётчики колонок</b><small>Не показывать число задач в заголовке</small></span></label>
+							<label class="toggle"><input type="checkbox" id="ui-nostrike"><span class="sw"></span><span class="txt"><b>Без зачёркивания в Готово</b><small>Выполненные задачи выглядят как обычные</small></span></label>
+							<label class="toggle"><input type="checkbox" id="ui-nomotion"><span class="sw"></span><span class="txt"><b>Отключить анимации</b><small>Быстрее на медленных устройствах</small></span></label>
+							<label class="toggle"><input type="checkbox" id="ui-biggerid"><span class="sw"></span><span class="txt"><b>Номер задачи крупнее</b><small>Легче читать номера на карточках</small></span></label>
+						</div>
+						<footer class="card-foot"><button type="button" id="ui-reset" class="ib">Сбросить настройки интерфейса</button></footer>
+					</div>
 					<div class="set-card" id="set-theme" data-tab="account">
 						<header class="card-head"><div><h2><svg class="si" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/><path d="M12 21a3 3 0 0 1 0-6h1.5a2 2 0 0 0 2-2"/></svg>Theme</h2></div></header>
 						<div class="themes" id="themes"></div>
@@ -398,5 +415,52 @@
 			<p id="auth-alt" class="dim" hidden></p>
 		</form>
 	</section>
+	<dialog id="help-dlg" class="wide">
+		<form method="dialog">
+			<h3>Справка: как пользоваться Kanopy</h3>
+			<div class="help-body">
+				<h4>Доска</h4>
+				<ul>
+					<li>Три колонки: <b>To-Do</b>, <b>Doing</b>, <b>Done</b>. Карточку можно перетащить мышкой между колонками.</li>
+					<li>Новая задача: кнопка «+» справа сверху или клавиша <kbd>n</kbd>.</li>
+					<li>Клик по карточке открывает задачу: описание, чек-листы, комментарии, файлы, срок, напоминание, повтор, приоритет.</li>
+				</ul>
+				<h4>Проекты</h4>
+				<ul>
+					<li>Слева список проектов. «All tasks» показывает все задачи сразу.</li>
+					<li>Кнопка с папкой и плюсом создаёт новый проект. Проект можно переименовать, вложить в другой, архивировать или удалить.</li>
+					<li>Кнопка «Поделиться» в шапке проекта открывает доступ другому человеку или команде.</li>
+				</ul>
+				<h4>Фильтр, поиск и календарь</h4>
+				<ul>
+					<li>Поле фильтра под проектами: слова, <code>#12</code> (номер), <code>#метка</code> и другие.</li>
+					<li>Значок лупы открывает полный поиск по задачам, описаниям и комментариям с фильтрами.</li>
+					<li>Раздел «Calendar» показывает задачи с датами по месяцам.</li>
+				</ul>
+				<h4>Настройки</h4>
+				<ul>
+					<li>Значок шестерёнки открывает настройки: аккаунт и профиль, уведомления, темы, интерфейс, команды и токены, данные, администрирование.</li>
+					<li>«Интерфейс»: размер текста, цвет акцента, компактные карточки, скрытие номеров и счётчиков, отключение анимаций.</li>
+					<li>«Тема»: готовая тёмная или светлая палитра.</li>
+				</ul>
+				<h4>Агенты и ИИ</h4>
+				<ul>
+					<li>В настройках «Teams &amp; tokens» создайте API-токен и дайте его агенту (Claude Code, Codex и другим).</li>
+					<li>Агент подключается к адресу <code>ВАШ_АДРЕС/mcp</code> и передаёт токен в заголовке <code>X-Key</code>. Он может читать доску, брать задачи в работу, комментировать и закрывать их.</li>
+					<li>Для обычных скриптов есть REST API, его описание лежит по адресу <code>/openapi.json</code>.</li>
+				</ul>
+				<h4>Установка как приложение</h4>
+				<ul>
+					<li>В Chrome нажмите значок «Установить» в адресной строке. На телефоне: меню браузера → «Добавить на главный экран».</li>
+					<li>Kanopy откроется в отдельном окне как обычная программа.</li>
+				</ul>
+				<h4>Клавиши</h4>
+				<ul>
+					<li><kbd>n</kbd> — новая задача, <kbd>/</kbd> — фокус на фильтр или поиск, <kbd>Esc</kbd> — закрыть задачу или выйти из выделения.</li>
+				</ul>
+			</div>
+			<div class="row"><button value="close">Закрыть</button></div>
+		</form>
+	</dialog>
 </body>
 </html>
