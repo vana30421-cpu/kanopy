@@ -219,6 +219,12 @@ function snapSave() {
 	try { localStorage.setItem(SNAP_KEY, JSON.stringify({ projects: KB.projects, tasks: KB.tasks, labels: KB.labels, me: KB.me, users: KB.users, teams: KB.teams, doneTotal: KB.doneTotal, people: KB.people, at: Date.now() })); } catch {}
 }
 function snapLoad() { try { return JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); } catch { return null; } }
+function applyOutbox() {
+	const q = outboxGet();
+	if (!q.length) return;
+	const pending = q.map((o, i) => ({ id: -(i + 1), project_id: o.project_id, project: (KB.projects.find((p) => p.id === o.project_id) || {}).path || '', title: o.title + ' · ждёт отправки', status: o.status || 'todo', priority: 0, due: null, labels: [], assignees: [], archived: 0, pending: true }));
+	KB.tasks = [...pending, ...KB.tasks];
+}
 
 async function kbLoad() {
 	const seq   = ++KB.loadSeq;
@@ -239,6 +245,7 @@ async function kbLoad() {
 		KB.teams    = s.teams || [];
 		KB.people   = s.people || { project: KB.project, names: [] };
 		KB.offline  = true;
+		applyOutbox();
 		meRender();
 		kbTree();
 		kbRender();
@@ -257,6 +264,7 @@ async function kbLoad() {
 	KB.teams    = tm.teams;
 	KB.people   = { project: KB.project, names: pp.people };
 	snapSave();
+	applyOutbox();
 	meRender();
 	kbTree();
 	kbRender();
@@ -2303,6 +2311,7 @@ async function kbRoute(hash) {
 		return store('last', hash);
 	}
 	if (kind === 'task') {
+		if (parseInt(a, 10) < 0) { toast('Эта задача ещё ждёт отправки на доску. Как появится интернет, она уйдёт сама.'); location.hash = kbBase(); return; }
 		const t = await api('GET', `/api/tasks/${parseInt(a, 10)}`);
 		if (seq !== KB.routeSeq) return;
 		KB.task = t;
