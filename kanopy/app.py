@@ -1182,7 +1182,9 @@ async def auth():
 
 	if path.startswith('/api/') and request.method not in ('GET', 'HEAD', 'OPTIONS') and not request.headers.get('X-Key'): # cookie-signed writes only
 		origin = request.headers.get('Origin')
-		if (origin and origin not in (request.host_url.rstrip('/'), URL)) or request.headers.get('Sec-Fetch-Site') in ('cross-site', 'same-site'):
+		host   = request.headers.get('Host', '')
+		allowed = {f'http://{host}', f'https://{host}'} | ({URL} if URL else set())
+		if (origin and origin.rstrip('/') not in allowed) or request.headers.get('Sec-Fetch-Site') == 'cross-site':
 			return {'error': 'cross-site request refused'}, 403
 		if (request.content_length or 'Transfer-Encoding' in request.headers) and request.mimetype not in ('application/json', 'multipart/form-data'):
 			return {'error': 'requests must send JSON'}, 415
