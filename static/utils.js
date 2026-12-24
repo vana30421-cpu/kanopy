@@ -2006,7 +2006,7 @@ function kbDrawer() {
 	const files = `<section>
 				<h4>Файлы <button class="icon small" data-act="attach" title="Прикрепить файлы (или перетащи их сюда)" aria-label="Attach files">${SVG.plus}</button></h4>
 				<input type="file" class="file-input" multiple hidden>
-				<ul class="files">${t.attachments.map((a) => `<li data-id="${a.id}" data-name="${esc(a.name)}" data-mime="${esc(a.mime)}">${a.mime.startsWith('image/') ? '<img class="thumb" alt="">' : `<span class="ficon">${SVG.clip}</span>`}<button class="fname link-btn" data-act="open-file" title="Open">${esc(a.name)}</button><span class="dim fsize">${size(a.size)}</span><button class="icon small" data-act="save-file" title="Download" aria-label="Download">${SVG.down}</button><button class="icon small" data-act="del-file" title="Delete" aria-label="Delete">${SVG.x}</button></li>`).join('') || '<li class="dim empty">Перетащи файлы сюда или нажми +</li>'}</ul>
+				<ul class="files">${t.attachments.map((a) => `<li data-id="${a.id}" data-name="${esc(a.name)}" data-mime="${esc(a.mime)}">${a.mime.startsWith('image/') ? '<img class="thumb" alt="">' : `<span class="ficon">${SVG.clip}</span>`}<button class="fname link-btn" data-act="open-file" title="Open">${esc(a.name)}</button><span class="dim fsize">${size(a.size)}</span><button class="icon small" data-act="save-file" title="Download" aria-label="Download">${SVG.down}</button><button class="icon small" data-act="del-file" title="Удалить файл" aria-label="Удалить файл">${SVG.x}</button></li>`).join('') || '<li class="dim empty">Перетащи файлы сюда или нажми +</li>'}</ul>
 			</section>`;
 	const links = `<section>
 				<h4>Связи</h4>
@@ -2181,8 +2181,8 @@ async function kbAction(act, el) {
 	}
 	if (act === 'del-file') {
 		const li = el.closest('li');
-		if (!await ask({ title: `Delete ${li.dataset.name}?`, text: 'This cannot be undone.', ok: 'Delete', danger: true })) return;
-		return guard(async () => kbTaskSaved(await api('DELETE', `/api/attachments/${li.dataset.id}`)));
+		if (!await ask({ title: `Удалить файл «${li.dataset.name}»?`, text: 'Он удалится с доски и с сервера. Вернуть нельзя.', ok: 'Удалить', danger: true })) return;
+		return guard(async () => { kbTaskSaved(await api('DELETE', `/api/attachments/${li.dataset.id}`)); toast('Файл удалён'); });
 	}
 	if (act === 'cancel-desc') return kbDrawer();
 	if (act === 'earlier-comments') { KB.commentsShown += 30; return kbDrawer(); }
