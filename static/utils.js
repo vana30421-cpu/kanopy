@@ -214,11 +214,39 @@ const avatar  = (name) => { // the picture with their status emoji on its corner
 
 /* ---------- data ---------- */
 
+const SNAP_KEY = 'kb_snapshot_v1';
+function snapSave() {
+	try { localStorage.setItem(SNAP_KEY, JSON.stringify({ projects: KB.projects, tasks: KB.tasks, labels: KB.labels, me: KB.me, users: KB.users, teams: KB.teams, doneTotal: KB.doneTotal, people: KB.people, at: Date.now() })); } catch {}
+}
+function snapLoad() { try { return JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); } catch { return null; } }
+
 async function kbLoad() {
 	const seq   = ++KB.loadSeq;
 	const query = '?' + new URLSearchParams({ ...(KB.project ? { project: KB.project } : {}), ...(KB.view !== 'calendar' ? { done_limit: KB.doneLimit } : {}) }); // the calendar needs every task; elsewhere only the newest done ones load
-	const [p, t, l, me, u, tm, pp] = await Promise.all([api('GET', '/api/projects'), api('GET', '/api/tasks' + query), api('GET', '/api/labels'), api('GET', '/api/me'), api('GET', '/api/users'), api('GET', '/api/teams'), KB.project ? api('GET', `/api/projects/${KB.project}/people`).catch(() => ({ people: [] })) : { people: [] }]);
+	let p, t, l, me, u, tm, pp;
+	try {
+		[p, t, l, me, u, tm, pp] = await Promise.all([api('GET', '/api/projects'), api('GET', '/api/tasks' + query), api('GET', '/api/labels'), api('GET', '/api/me'), api('GET', '/api/users'), api('GET', '/api/teams'), KB.project ? api('GET', `/api/projects/${KB.project}/people`).catch(() => ({ people: [] })) : { people: [] }]);
+	} catch (err) {
+		if (seq !== KB.loadSeq) return;
+		const s = snapLoad();
+		if (!s) throw err;
+		KB.projects = s.projects || [];
+		KB.tasks    = s.tasks || [];
+		KB.doneTotal = s.doneTotal || KB.tasks.filter((x) => x.status === 'done').length;
+		KB.labels   = s.labels || [];
+		KB.me       = s.me || KB.me;
+		KB.users    = s.users || [];
+		KB.teams    = s.teams || [];
+		KB.people   = s.people || { project: KB.project, names: [] };
+		KB.offline  = true;
+		meRender();
+		kbTree();
+		kbRender();
+		if (!KB.offlineToast) { KB.offlineToast = true; toast('Нет сети: показаны последние сохранённые проекты и задачи. Новые задачи сохранятся и уйдут на доску сами.'); }
+		return;
+	}
 	if (seq !== KB.loadSeq) return; // a newer load is on its way
+	KB.offline = false;
 	KB.projects = p.projects;
 	KB.tasks    = t.tasks;
 	KB.doneTotal = t.done_total ?? t.tasks.filter((x) => x.status === 'done').length;
@@ -228,6 +256,7 @@ async function kbLoad() {
 	KB.users    = u.users;
 	KB.teams    = tm.teams;
 	KB.people   = { project: KB.project, names: pp.people };
+	snapSave();
 	meRender();
 	kbTree();
 	kbRender();
