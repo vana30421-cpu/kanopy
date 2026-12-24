@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: kanopy
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m kanopy.app
+    healthCheckPath: /health
+    envVars:
+      - key: KANOPY_HOST
+        value: 0.0.0.0
+      - key: KANOPY_DATABASE
+        sync: false
+      - key: KANOPY_URL
+        sync: false
+      - key: PYTHON_VERSION
+        value: 3.13.0
