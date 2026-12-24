@@ -1,6 +1,6 @@
 // Fornave: offline kanopy. Pages and the last data load without internet; edits need the connection.
-const CACHE = 'kanopy-shell-v3';
-const DATA  = 'kanopy-data-v2';
+const CACHE = 'kanopy-shell-v4';
+const DATA  = 'kanopy-data-v3';
 const ASSETS = ['/', '/style.css', '/utils.js', '/manifest.webmanifest', '/vendor/marked.min.js', '/vendor/purify.min.js', '/vendor/Sortable.min.js', '/icons/favicon.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).catch(() => {}).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== DATA).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
