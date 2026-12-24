@@ -477,7 +477,9 @@ async function outboxFlush() {
 	if (left.length !== q.length) { toast(`Отправлено задач из офлайна: ${q.length - left.length}`); await kbLoad().catch(() => {}); }
 }
 window.addEventListener('online', () => { outboxFlush().catch(() => {}); });
-setInterval(() => { if (outboxCount()) outboxFlush().catch(() => {}); }, 30000);
+window.addEventListener('focus', () => { if (outboxCount()) outboxFlush().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && outboxCount()) outboxFlush().catch(() => {}); });
+setInterval(() => { if (outboxCount()) outboxFlush().catch(() => {}); }, 5000);
 
 async function kbNewTask(status = 'todo') {
 	const target = project(KB.project)?.role >= 2 ? project(KB.project) : inbox();
