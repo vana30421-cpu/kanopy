@@ -1013,3 +1013,10 @@ html.ui-biggerid .card .id { font-size: .95rem; font-weight: 700; }
 .ycell.has i { position: absolute; bottom: 2px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
 .ycell.today { outline: 1px solid var(--accent); }
 @media (max-width: 760px) { .cal-grid.mode-year { grid-template-columns: repeat(2, 1fr); } .cal-grid.mode-3day, .cal-grid.mode-week { overflow-x: auto; } .cal-col { min-width: 42vw; } }
+
+/* Fornave: PowerToys-style tools */
+#spot-el { position: fixed; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; pointer-events: none; z-index: 9999; background: radial-gradient(circle, rgba(167,139,250,.55), rgba(167,139,250,0) 70%); box-shadow: 0 0 0 2px rgba(167,139,250,.7); transition: opacity 200ms; }
+#spot-el.fade { opacity: 0; }
+.keys-list p { display: flex; align-items: center; gap: .6rem; padding: .25rem 0; margin: 0; }
+.keys-list kbd { min-width: 1.8rem; padding: .15rem .45rem; text-align: center; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font-family: var(--mono); font-size: .8rem; }
+.keys-list span { color: var(--muted); font-size: .9rem; }

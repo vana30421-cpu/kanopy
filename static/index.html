@@ -223,6 +223,8 @@
 							<label class="toggle"><input type="checkbox" id="ui-nostrike"><span class="sw"></span><span class="txt"><b>Без зачёркивания в Готово</b><small>Выполненные задачи выглядят как обычные</small></span></label>
 							<label class="toggle"><input type="checkbox" id="ui-nomotion"><span class="sw"></span><span class="txt"><b>Отключить анимации</b><small>Быстрее на медленных устройствах</small></span></label>
 							<label class="toggle"><input type="checkbox" id="ui-biggerid"><span class="sw"></span><span class="txt"><b>Номер задачи крупнее</b><small>Легче читать номера на карточках</small></span></label>
+							<label class="toggle"><input type="checkbox" id="ui-spot"><span class="sw"></span><span class="txt"><b>Подсветка курсора</b><small>Двойное нажатие Ctrl показывает курсор</small></span></label>
+							<label class="toggle"><input type="checkbox" id="ui-awake"><span class="sw"></span><span class="txt"><b>Не гасить экран</b><small>Экран и вкладка остаются активными, пока открыта доска</small></span></label>
 						</div>
 						<footer class="card-foot"><button type="button" id="ui-reset" class="ib">Сбросить настройки интерфейса</button></footer>
 					</div>
@@ -315,6 +317,7 @@
 				<select id="bulk-project"></select>
 				<input id="bulk-label" list="bulk-labels" placeholder="добавить метку" spellcheck="false"><datalist id="bulk-labels"></datalist>
 				<select id="bulk-unlabel"></select>
+				<button type="button" id="bulk-rename" class="link-btn">Переименовать</button>
 				<button type="button" class="danger" id="bulk-delete">Удалить</button>
 				<button type="button" class="icon" id="bulk-close" title="Done selecting (Esc)" aria-label="Done selecting"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
 			</div>
@@ -492,5 +495,29 @@
 			<div id="pal-list" class="pal-list"></div>
 		</form>
 	</dialog>
+	<dialog id="keys-dlg" class="wide">
+		<form method="dialog">
+			<h3>Горячие клавиши</h3>
+			<div class="keys-list">
+				<p><kbd>Ctrl</kbd> + <kbd>K</kbd><span>Команды и поиск задач</span></p>
+				<p><kbd>?</kbd><span>Эта справка по клавишам</span></p>
+				<p><kbd>n</kbd><span>Новая задача</span></p>
+				<p><kbd>/</kbd><span>Поиск и фильтр</span></p>
+				<p><kbd>Esc</kbd><span>Закрыть окно или режим выбора</span></p>
+				<p><kbd>Ctrl</kbd> дважды<span>Подсветить курсор (если включено в настройках)</span></p>
+			</div>
+			<div class="row"><button value="close" class="primary">Закрыть</button></div>
+		</form>
+	</dialog>
+	<dialog id="rn-dlg" class="wide">
+		<form method="dialog">
+			<h3>Массовое переименование</h3>
+			<p class="dim small">Работает с выбранными задачами (режим выбора на доске).</p>
+			<label>Найти<input id="rn-find" type="text" placeholder="старый текст"></label>
+			<label>Заменить на<input id="rn-replace" type="text" placeholder="новый текст"></label>
+			<div class="row"><button type="button" id="rn-apply" class="primary">Применить</button><button value="close">Закрыть</button></div>
+		</form>
+	</dialog>
+	<div id="spot-el" hidden></div>
 </body>
 </html>

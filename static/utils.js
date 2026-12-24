@@ -2559,8 +2559,8 @@ function kbKey(e) {
 
 
 /* ---------- Fornave: interface settings & help ---------- */
-const UI_KEYS = ['fs', 'accent', 'compact', 'hideid', 'hidecount', 'nostrike', 'nomotion', 'biggerid'];
-const UI_DEF  = { fs: '15', accent: '', compact: false, hideid: false, hidecount: false, nostrike: false, nomotion: false, biggerid: false };
+const UI_KEYS = ['fs', 'accent', 'compact', 'hideid', 'hidecount', 'nostrike', 'nomotion', 'biggerid', 'spot', 'awake'];
+const UI_DEF  = { fs: '15', accent: '', compact: false, hideid: false, hidecount: false, nostrike: false, nomotion: false, biggerid: false, spot: false, awake: false };
 const UI_ACC  = { '': ['#a78bfa', '#f472b6'], pink: ['#f472b6', '#fb7185'], blue: ['#60a5fa', '#818cf8'], green: ['#4ade80', '#22d3ee'], orange: ['#fb923c', '#f472b6'], red: ['#f87171', '#fb923c'], cyan: ['#22d3ee', '#a78bfa'] };
 let uiSet = { ...UI_DEF };
 try { uiSet = { ...UI_DEF, ...JSON.parse(localStorage.getItem('kb_ui') || '{}') }; } catch (e) {}
@@ -2569,6 +2569,7 @@ function uiApply() {
 	const h = document.documentElement;
 	h.dataset.uiFs = uiSet.fs;
 	for (const k of ['compact', 'hideid', 'hidecount', 'nostrike', 'nomotion', 'biggerid']) h.classList.toggle('ui-' + k, !!uiSet[k]);
+	if (uiSet.awake) awakeOn(); else awakeOff();
 	const [a, b] = UI_ACC[uiSet.accent] || UI_ACC[''];
 	h.style.setProperty('--accent', a);
 	h.style.setProperty('--accent2', b);
@@ -2581,6 +2582,7 @@ function uiSync() {
 	sel('ui-fs', uiSet.fs); sel('ui-accent', uiSet.accent);
 	set('ui-compact', uiSet.compact); set('ui-hideid', uiSet.hideid); set('ui-hidecount', uiSet.hidecount);
 	set('ui-nostrike', uiSet.nostrike); set('ui-nomotion', uiSet.nomotion); set('ui-biggerid', uiSet.biggerid);
+	set('ui-spot', uiSet.spot); set('ui-awake', uiSet.awake);
 }
 
 function uiInit() {
@@ -2590,8 +2592,13 @@ function uiInit() {
 	sel('ui-fs', 'fs'); sel('ui-accent', 'accent');
 	const chk = (id, key) => { const el = document.getElementById(id); if (el) el.addEventListener('change', () => { uiSet[key] = el.checked; uiApply(); }); };
 	chk('ui-compact', 'compact'); chk('ui-hideid', 'hideid'); chk('ui-hidecount', 'hidecount'); chk('ui-nostrike', 'nostrike'); chk('ui-nomotion', 'nomotion'); chk('ui-biggerid', 'biggerid');
+	chk('ui-spot', 'spot'); chk('ui-awake', 'awake');
 	const reset = document.getElementById('ui-reset');
 	if (reset) reset.addEventListener('click', () => { uiSet = { ...UI_DEF }; uiApply(); uiSync(); toast('Настройки интерфейса сброшены'); });
+	const rnApply = document.getElementById('rn-apply');
+	if (rnApply) rnApply.addEventListener('click', () => { document.getElementById('rn-dlg').close(); kbBulkRenameApply(); });
+	const bulkRn = document.getElementById('bulk-rename');
+	if (bulkRn) bulkRn.addEventListener('click', kbBulkRename);
 	const help = document.getElementById('nav-help');
 	if (help) help.addEventListener('click', () => { const d = document.getElementById('help-dlg'); if (d) d.showModal(); });
 	const dlg = document.getElementById('help-dlg');
@@ -2713,7 +2720,9 @@ function palCommands() {
 		{ icon: '❓', title: 'Справка', run: () => { const d = document.getElementById('help-dlg'); if (d) d.showModal(); } },
 		{ icon: '🎨', title: 'Следующая тема', run: () => { const i = THEMES.findIndex((t) => t[0] === (document.documentElement.dataset.theme || '')); themeSet(THEMES[(i + 1) % THEMES.length][0]); } },
 		{ icon: '📦', title: 'Экспорт данных', run: () => location.hash = '#/settings/data' },
-		{ icon: '🔔', title: 'Уведомления', run: () => location.hash = '#/settings/notifications' }
+		{ icon: '🔔', title: 'Уведомления', run: () => location.hash = '#/settings/notifications' },
+		{ icon: '⌨️', title: 'Горячие клавиши', run: () => kbKeysGuide() },
+		{ icon: '✏️', title: 'Массовое переименование', run: () => kbBulkRename() }
 	];
 }
 function palRender(q) {
@@ -2755,6 +2764,70 @@ function palKey(e) {
 		box.querySelectorAll('.pal-item').forEach((x, i) => x.classList.toggle('active', i === next));
 		box.querySelectorAll('.pal-item')[next].scrollIntoView({ block: 'nearest' });
 	} else if (e.key === 'Enter') { e.preventDefault(); palRun(Math.max(at, 0)); }
+}
+
+
+/* ---------- Fornave: PowerToys-style tools ---------- */
+let kbWakeLock = null;
+async function awakeOn() {
+	if (kbWakeLock || !('wakeLock' in navigator)) return;
+	try { kbWakeLock = await navigator.wakeLock.request('screen'); kbWakeLock.addEventListener('release', () => { kbWakeLock = null; }); } catch (e) {}
+}
+function awakeOff() { if (kbWakeLock) { kbWakeLock.release().catch(() => {}); kbWakeLock = null; } }
+document.addEventListener('visibilitychange', () => { if (uiSet.awake && document.visibilityState === 'visible') awakeOn(); });
+
+let kbCtrlAt = 0;
+document.addEventListener('keydown', (e) => {
+	if (e.key === 'Control' && !e.repeat) {
+		const now = Date.now();
+		if (uiSet.spot && now - kbCtrlAt < 400) kbSpotlight();
+		kbCtrlAt = now;
+	}
+});
+function kbSpotlight() {
+	const el = document.getElementById('spot-el');
+	if (!el) return;
+	const x = KB.mouseX || innerWidth / 2, y = KB.mouseY || innerHeight / 2;
+	el.style.left = x + 'px';
+	el.style.top = y + 'px';
+	el.hidden = false;
+	el.classList.remove('fade');
+	requestAnimationFrame(() => el.classList.add('fade'));
+	clearTimeout(el._t);
+	el._t = setTimeout(() => { el.hidden = true; }, 900);
+}
+document.addEventListener('mousemove', (e) => { KB.mouseX = e.clientX; KB.mouseY = e.clientY; }, { passive: true });
+
+function kbKeysGuide() {
+	const d = document.getElementById('keys-dlg');
+	if (d) { if (d.open) d.close(); else d.showModal(); }
+}
+document.addEventListener('keydown', (e) => {
+	const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable;
+	if (!typing && e.key === '?') { e.preventDefault(); kbKeysGuide(); }
+});
+
+function kbBulkRename() {
+	if (!KB.picked || !KB.picked.size) return toast('Сначала выбери задачи (режим выбора)', true);
+	const d = document.getElementById('rn-dlg');
+	if (d) d.showModal();
+}
+async function kbBulkRenameApply() {
+	const find = document.getElementById('rn-find').value;
+	const rep  = document.getElementById('rn-replace').value;
+	if (!find) return toast('Укажи, что найти', true);
+	const ids = [...KB.picked];
+	let n = 0;
+	await guard(async () => {
+		for (const id of ids) {
+			const t = KB.tasks.find((x) => x.id === id);
+			if (!t || !t.title.includes(find)) continue;
+			await api('PATCH', `/api/tasks/${id}`, { title: t.title.split(find).join(rep) });
+			n++;
+		}
+		await kbLoad();
+		toast(`Переименовано задач: ${n}`);
+	});
 }
 
 /* ---------- boot ---------- */
