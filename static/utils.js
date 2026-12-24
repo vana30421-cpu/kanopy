@@ -2571,6 +2571,15 @@ function uiInit() {
 	notifState();
 	setInterval(notifCheck, 30000);
 	setTimeout(notifCheck, 3000);
+	const pd = document.getElementById('pal-dlg'), pq = document.getElementById('pal-q'), pl = document.getElementById('pal-list');
+	if (pd) {
+		pd.addEventListener('input', (e) => { if (e.target === pq) palRender(pq.value); });
+		pd.addEventListener('keydown', palKey);
+		pd.addEventListener('click', (e) => { const b = e.target.closest('[data-pal]'); if (b) palRun(+b.dataset.pal); else if (e.target === pd) pd.close(); });
+	}
+	document.addEventListener('keydown', (e) => {
+		if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); palOpen(); }
+	});
 }
 
 
@@ -2633,6 +2642,63 @@ function notifCheck() {
 		} catch (e) {}
 	}
 	if (changed) try { localStorage.setItem('kb_notified', JSON.stringify(seen)); } catch (e) {}
+}
+
+
+/* ---------- Fornave: command palette (from PowerToys / VS Code) ---------- */
+function palCommands() {
+	return [
+		{ icon: '➕', title: 'Новая задача', run: () => kbNewTask() },
+		{ icon: '🔎', title: 'Поиск по всем задачам', run: () => location.hash = '#/search' },
+		{ icon: '▦', title: 'Доска', run: () => location.hash = '#/board/all' },
+		{ icon: '📅', title: 'Календарь', run: () => location.hash = '#/calendar/all' },
+		{ icon: '⚙️', title: 'Настройки', run: () => location.hash = '#/settings/account' },
+		{ icon: '💰', title: 'Итоги дня', run: () => { const d = document.getElementById('money-dlg'); if (d) { moneyRender(); d.showModal(); } } },
+		{ icon: '❓', title: 'Справка', run: () => { const d = document.getElementById('help-dlg'); if (d) d.showModal(); } },
+		{ icon: '🎨', title: 'Следующая тема', run: () => { const i = THEMES.findIndex((t) => t[0] === (document.documentElement.dataset.theme || '')); themeSet(THEMES[(i + 1) % THEMES.length][0]); } },
+		{ icon: '📦', title: 'Экспорт данных', run: () => location.hash = '#/settings/data' },
+		{ icon: '🔔', title: 'Уведомления', run: () => location.hash = '#/settings/notifications' }
+	];
+}
+function palRender(q) {
+	const box = document.getElementById('pal-list');
+	if (!box) return;
+	const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+	const cmds = palCommands().filter((c) => words.every((w) => c.title.toLowerCase().includes(w))).map((c) => ({ kind: 'cmd', icon: c.icon, title: c.title, run: c.run }));
+	const tasks = (KB.allTasks || KB.tasks || []).filter((t) => words.length && words.every((w) => `${t.id} ${t.title} ${t.project}`.toLowerCase().includes(w))).slice(0, 8).map((t) => ({ kind: 'task', icon: '#' + t.id, title: t.title, sub: t.project, run: () => { location.hash = '#/task/' + t.id; } }));
+	box._items = [...cmds, ...tasks].slice(0, 12);
+	box.innerHTML = box._items.map((it, i) => `<button type="button" class="pal-item${i ? '' : ' active'}" data-pal="${i}"><span class="pal-ic">${it.icon}</span><span class="pal-t">${esc(it.title)}</span>${it.sub ? `<span class="pal-sub">${esc(it.sub)}</span>` : ''}</button>`).join('') || '<p class="dim pal-empty">Ничего не найдено</p>';
+}
+function palOpen() {
+	const dlg = document.getElementById('pal-dlg');
+	if (!dlg) return;
+	if (!dlg.open) dlg.showModal();
+	const q = document.getElementById('pal-q');
+	q.value = '';
+	palRender('');
+	setTimeout(() => q.focus(), 30);
+	if (!KB.allTasksAt || KB.allTasksAt !== KB.revision) guard(async () => { KB.allTasks = (await api('GET', '/api/tasks?brief=1')).tasks; KB.allTasksAt = KB.revision; palRender(q.value); });
+}
+function palRun(i) {
+	const box = document.getElementById('pal-list');
+	const it = box && box._items && box._items[i];
+	if (!it) return;
+	document.getElementById('pal-dlg').close();
+	it.run();
+}
+function palKey(e) {
+	const dlg = document.getElementById('pal-dlg');
+	if (!dlg || !dlg.open) return;
+	const box = document.getElementById('pal-list');
+	const items = box._items || [];
+	const at = [...box.querySelectorAll('.pal-item')].findIndex((x) => x.classList.contains('active'));
+	if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+		e.preventDefault();
+		if (!items.length) return;
+		const next = (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+		box.querySelectorAll('.pal-item').forEach((x, i) => x.classList.toggle('active', i === next));
+		box.querySelectorAll('.pal-item')[next].scrollIntoView({ block: 'nearest' });
+	} else if (e.key === 'Enter') { e.preventDefault(); palRun(Math.max(at, 0)); }
 }
 
 /* ---------- boot ---------- */

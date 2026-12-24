@@ -980,3 +980,15 @@ html.ui-biggerid .card .id { font-size: .95rem; font-weight: 700; }
 .money-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .3rem 0; }
 .money-row input { width: 8rem; text-align: right; padding: .35rem .5rem; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
 .money-total { font-size: 1.1rem; margin: .8rem 0 .3rem; }
+
+/* Fornave: command palette */
+.pal-dlg { padding: 0; }
+.pal-dlg form { display: flex; flex-direction: column; gap: .4rem; }
+#pal-q { width: 100%; padding: .7rem .9rem; font-size: 1.05rem; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; }
+.pal-list { max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: .15rem; }
+.pal-item { display: flex; align-items: center; gap: .6rem; padding: .45rem .6rem; background: transparent; border: 1px solid transparent; text-align: left; }
+.pal-item.active, .pal-item:hover { background: var(--hover); border-color: var(--line); }
+.pal-ic { min-width: 2.2rem; text-align: center; color: var(--accent); font-family: var(--mono); font-size: .85rem; }
+.pal-t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-sub { color: var(--muted); font-size: .8rem; }
+.pal-empty { padding: .5rem; }
