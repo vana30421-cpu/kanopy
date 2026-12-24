@@ -42,6 +42,7 @@ from . import database
 from . import kanban
 from . import mcp_server
 from . import notify
+from . import reports
 from . import sso
 from . import twofactor
 
@@ -945,6 +946,13 @@ async def api_link_remove(task_id: int) -> dict:
 	'''Remove a link between two tasks.'''
 
 	return await kanban.link_remove(task_id, request.args.get('kind'), int(request.args.get('other') or 0))
+
+
+@app.get('/api/report/daily')
+async def api_report_daily() -> dict:
+	'''Return the board's daily report (today by default, ?day=YYYY-MM-DD for another day) with its Markdown text.'''
+
+	return await reports.daily_report(request.args.get('day') or None)
 
 
 @app.get('/api/projects/<int:project_id>/activity')

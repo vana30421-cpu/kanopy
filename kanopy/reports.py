@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+# kanopy - Developed by acidvegas in Python (https://github.com/acidvegas)
+# kanopy/reports.py
+#
+# Daily report of the board: what was done today, what is in progress, what is overdue, what is due today and this week, what was created today, and the day's activity.
+
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from . import kanban
+
+
+PRIO_NAMES = ('нет', 'низкий', 'средний', 'высокий', 'срочно', 'сейчас')
+FIELD_NAMES = {'status': 'статус', 'priority': 'приоритет', 'due': 'срок', 'title': 'название', 'created': 'создана', 'comment': 'комментарий', 'restored': 'восстановлена'}
+STATUS_NAMES = {'todo': 'сделать', 'doing': 'в работе', 'done': 'готово'}
+
+
+def _local(stamp, zone):
+    '''Parse a UTC ISO stamp and return it in the board's timezone, or None.'''
+
+    if not stamp:
+        return None
+
+    try:
+        dt = datetime.fromisoformat(str(stamp).replace('Z', '+00:00'))
+    except ValueError:
+        return None
+
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+
+    return dt.astimezone(zone)
+
+
+def _prio(value):
+    value = int(value or 0)
+    return PRIO_NAMES[value] if 0 <= value < len(PRIO_NAMES) else str(value)
+
+
+def _due_key(task):
+    return (task.get('due') or '').replace(' ', 'T')[:16]
+
+
+def _overdue(task, day, now_key):
+    '''True when an open task's due date is already in the past. A date without a time is due by the end of that day.'''
+
+    key = _due_key(task)
+    if not key:
+        return False
+    if len(key) == 10:
+        return key < day
+    return key < now_key
+
+
+def _md_line(task):
+    '''One line for a task in a list.'''
+
+    bits = [f"#{task['id']} **{task['title']}**", task['project']]
+    if task['priority']:
+        bits.append('приоритет: ' + _prio(task['priority']))
+    if task.get('due'):
+        bits.append('срок: ' + task['due'].replace('T', ' '))
+    if task.get('done_at'):
+        bits.append('закрыта: ' + task['done_at'])
+    return '- ' + ' · '.join(b for b in bits if b)
+
+
+def build_markdown(rep):
+    '''Return the whole report as Markdown text.'''
+
+    lines = []
+    add = lines.append
+    c = rep['counts']
+    add(f"# Отчёт за день · {rep['day_ru']}")
+    add('')
+    add(f"Обновлено: {rep['generated']} ({rep['tz']}). Отчёт обновляется сам каждые {rep['refresh_min']} минут, без перезагрузки страницы.")
+    add('')
+    add('## Сводка')
+    add('')
+    add(f"- Всего задач на доске: {c['total']}")
+    add(f"- Сделать: {c['todo']} · В работе: {c['doing']} · Готово: {c['done']}")
+    add(f"- Сделано сегодня: {c['done_today']} · Создано сегодня: {c['created_today']}")
+    add(f"- Просрочено: {c['overdue']} · На сегодня: {c['due_today']} · На ближайшую неделю: {c['week']}")
+    add('')
+    add('## По проектам')
+    add('')
+    if rep['projects']:
+        add('| Проект | Сделано сегодня | В работе | Сделать | Просрочено |')
+        add('| --- | ---: | ---: | ---: | ---: |')
+        for p in rep['projects']:
+            add(f"| {p['path']} | {p['done_today']} | {p['doing']} | {p['todo']} | {p['overdue']} |")
+    else:
+        add('- задач нет')
+    add('')
+
+    sections = [
+        ('Сделано сегодня', 'done_today', 'Список задач, закрытых сегодня.'),
+        ('В работе сейчас', 'doing', 'Задачи в колонке «В работе».'),
+        ('Просрочено', 'overdue', 'Открытые задачи, срок которых уже прошёл.'),
+        ('На сегодня', 'due_today', 'Открытые задачи со сроком на сегодня.'),
+        ('Ближайшая неделя', 'week', 'Открытые задачи со сроком в следующие 7 дней.'),
+        ('Создано сегодня', 'created_today', 'Задачи, которые появились сегодня.'),
+    ]
+
+    for title, key, hint in sections:
+        items = rep[key]
+        add(f"## {title} ({len(items)})")
+        add('')
+        if not items:
+            add(f'- нет · {hint}')
+        else:
+            for task in items:
+                add(_md_line(task))
+        add('')
+
+    add(f"## Активность за день ({len(rep['activity'])})")
+    add('')
+    if not rep['activity']:
+        add('- событий нет')
+    else:
+        for ev in rep['activity'][:80]:
+            add(f"- {ev['at']} · {ev['actor']} · #{ev['task_id']} {ev['title']}: {ev['text']}")
+        if len(rep['activity']) > 80:
+            add(f"- … и ещё {len(rep['activity']) - 80} событий")
+    add('')
+    add(f"Комментариев за день: {len(rep['comments'])}.")
+    return '\n'.join(lines)
+
+
+async def daily_report(day: str = None) -> dict:
+    '''
+    Build the daily report of the board for one day (the board's timezone, default today).
+
+    :param day: YYYY-MM-DD or None for today
+    '''
+
+    conf = await kanban.setting_values()
+    zone = ZoneInfo(conf.get('timezone') or 'UTC')
+    now = datetime.now(zone)
+
+    if day:
+        try:
+            date.fromisoformat(day)
+        except ValueError:
+            raise ValueError('day must look like YYYY-MM-DD')
+    else:
+        day = now.strftime('%Y-%m-%d')
+
+    day_start = day
+    week_end = (date.fromisoformat(day) + timedelta(days=7)).isoformat()
+    now_key = now.strftime('%Y-%m-%dT%H:%M')
+
+    async with kanban.connect() as db:
+        names = await kanban.paths(db)
+        rows = [dict(r) for r in await db.execute('SELECT id, project_id, title, status, priority, due, done_at, created, updated FROM tasks WHERE archived = 0')]
+        events = [dict(r) for r in await db.execute('SELECT e.at, e.actor, e.agent, e.field, e.old, e.new, t.id AS task_id, t.title FROM task_events e JOIN tasks t ON t.id = e.task_id ORDER BY e.id DESC LIMIT 5000')]
+        comments = [dict(r) for r in await db.execute('SELECT c.created, c.author, c.body, t.id AS task_id, t.title FROM comments c JOIN tasks t ON t.id = c.task_id ORDER BY c.id DESC LIMIT 2000')]
+
+    def item(t):
+        return {'id': t['id'], 'title': t['title'], 'project': names.get(t['project_id'], ''), 'project_id': t['project_id'], 'status': t['status'], 'priority': t['priority'] or 0, 'due': t['due'], 'done_at': None, 'created_at': None}
+
+    rows.sort(key=lambda t: (t.get('due') or '9999', t.get('priority') if t.get('priority') is not None else 0))
+    open_rows = [t for t in rows if t['status'] != 'done']
+    doing = [item(t) for t in open_rows if t['status'] == 'doing']
+    todo = [item(t) for t in open_rows if t['status'] == 'todo']
+    overdue = [item(t) for t in open_rows if _overdue(t, day, now_key)]
+    overdue.sort(key=lambda t: _due_key(t))
+    due_today = [item(t) for t in open_rows if (t.get('due') or '')[:10] == day]
+    week = [item(t) for t in open_rows if day < (t.get('due') or '')[:10] <= week_end]
+
+    done_today = []
+    for t in rows:
+        if t['status'] == 'done':
+            loc = _local(t.get('done_at') or t.get('updated'), zone)
+            if loc and loc.strftime('%Y-%m-%d') == day:
+                d = item(t)
+                d['done_at'] = loc.strftime('%H:%M')
+                done_today.append((loc, d))
+    done_today.sort(key=lambda pair: pair[0], reverse=True)
+    done_today = [d for _, d in done_today]
+
+    created_today = []
+    for t in rows:
+        loc = _local(t.get('created'), zone)
+        if loc and loc.strftime('%Y-%m-%d') == day:
+            d = item(t)
+            d['created_at'] = loc.strftime('%H:%M')
+            created_today.append((loc, d))
+    created_today.sort(key=lambda pair: pair[0], reverse=True)
+    created_today = [d for _, d in created_today]
+
+    activity = []
+    for e in events:
+        loc = _local(e['at'], zone)
+        if not loc or loc.strftime('%Y-%m-%d') != day:
+            continue
+        if e['field'] == 'status':
+            text = f"{STATUS_NAMES.get(e['old'] or '', e['old'] or '')} → {STATUS_NAMES.get(e['new'] or '', e['new'] or '')}"
+        elif e['field'] == 'priority':
+            text = f"{_prio(e['old'])} → {_prio(e['new'])}"
+        elif e['field'] == 'comment':
+            text = 'комментарий'
+        elif e['field'] == 'created':
+            text = 'задача создана'
+        elif e['field'] == 'due':
+            text = f"срок {e['old'] or 'нет'} → {e['new'] or 'нет'}"
+        elif e['field'] == 'title':
+            text = 'название изменено'
+        elif e['field'] in FIELD_NAMES:
+            text = FIELD_NAMES[e['field']]
+        else:
+            continue
+        activity.append({'at': loc.strftime('%H:%M'), 'actor': e['actor'] or 'system', 'task_id': e['task_id'], 'title': e['title'], 'field': e['field'], 'text': text})
+
+    comments_today = []
+    for c in comments:
+        loc = _local(c['created'], zone)
+        if loc and loc.strftime('%Y-%m-%d') == day:
+            body = ' '.join((c['body'] or '').split())
+            comments_today.append({'at': loc.strftime('%H:%M'), 'author': c['author'], 'task_id': c['task_id'], 'title': c['title'], 'body': body[:300]})
+
+    by_project = {}
+    for t in rows:
+        path = names.get(t['project_id'], '—')
+        p = by_project.setdefault(path, {'path': path, 'done_today': 0, 'doing': 0, 'todo': 0, 'overdue': 0, 'open': 0})
+        if t['status'] == 'done':
+            loc = _local(t.get('done_at') or t.get('updated'), zone)
+            if loc and loc.strftime('%Y-%m-%d') == day:
+                p['done_today'] += 1
+        else:
+            p['open'] += 1
+            p[t['status']] += 1
+            if _overdue(t, day, now_key):
+                p['overdue'] += 1
+
+    projects = sorted(by_project.values(), key=lambda p: (-p['open'] - p['done_today'], p['path']))
+
+    rep = {
+        'day': day,
+        'day_ru': datetime.strptime(day, '%Y-%m-%d').strftime('%d.%m.%Y'),
+        'generated': now.strftime('%d.%m.%Y %H:%M:%S'),
+        'tz': str(zone),
+        'refresh_min': 15,
+        'counts': {
+            'total': len(rows),
+            'todo': len(todo),
+            'doing': len(doing),
+            'done': len([t for t in rows if t['status'] == 'done']),
+            'done_today': len(done_today),
+            'created_today': len(created_today),
+            'overdue': len(overdue),
+            'due_today': len(due_today),
+            'week': len(week),
+        },
+        'projects': projects,
+        'done_today': done_today,
+        'doing': doing,
+        'overdue': overdue,
+        'due_today': due_today,
+        'week': week,
+        'created_today': created_today,
+        'activity': activity,
+        'comments': comments_today,
+    }
+    rep['markdown'] = build_markdown(rep)
+    return rep

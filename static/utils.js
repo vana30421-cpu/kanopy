@@ -1384,6 +1384,9 @@ function accountBind() {
 	});
 	$('#kb-access').onclick = () => shareOpen();
 	$('#access-add').onclick = () => shareAdd();
+	$('#access-report').onclick = () => { $('#access-dlg').close(); reportOpen(); };
+	$('#report-refresh').onclick = () => reportLoad(true);
+	$('#report-dlg').addEventListener('close', () => reportStop());
 	$('#access-dlg').addEventListener('close', () => guard(kbLoad)); // the avatars beside the project name pick up the change
 	$('#access-who').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); shareAdd(); } });
 	$('#access-filter').addEventListener('input', () => shareRender());
@@ -2920,6 +2923,50 @@ function kbStatsDownload() {
 	a.download = 'kanopy-svodka-' + ymd(new Date()) + '.md';
 	a.click();
 	setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ---------- отчёт за день: обновляется сам каждые 15 минут, без перезагрузки ---------- */
+const REPORT_EVERY = 15 * 60 * 1000;
+let reportTimer = null, reportTick = null, reportNext = 0;
+
+function reportOpen() {
+	const dlg = document.getElementById('report-dlg');
+	if (!dlg) return;
+	reportStop();
+	reportLoad();
+	dlg.showModal();
+	reportTimer = setInterval(() => reportLoad(), REPORT_EVERY);
+	reportTick = setInterval(reportClock, 1000);
+}
+
+function reportStop() {
+	if (reportTimer) clearInterval(reportTimer);
+	if (reportTick) clearInterval(reportTick);
+	reportTimer = reportTick = null;
+}
+
+async function reportLoad(manual) {
+	const box = document.getElementById('report-body'), meta = document.getElementById('report-meta');
+	if (!box) return;
+	if (manual) meta.textContent = 'Обновляю…';
+	try {
+		const r = await api('GET', '/api/report/daily');
+		reportNext = Date.now() + REPORT_EVERY;
+		document.getElementById('report-date').textContent = '· ' + r.day_ru;
+		box.innerHTML = mdHtml(r.markdown || '');
+		box.dataset.loaded = r.generated;
+		reportClock();
+	} catch (err) {
+		meta.textContent = 'Не удалось загрузить отчёт: ' + err.message;
+	}
+}
+
+function reportClock() {
+	const meta = document.getElementById('report-meta'), box = document.getElementById('report-body');
+	if (!meta || !box) return;
+	const left = Math.max(0, Math.round((reportNext - Date.now()) / 1000));
+	const m = Math.floor(left / 60), s = left % 60;
+	meta.textContent = `Загружено: ${box.dataset.loaded || '—'} · следующее обновление через ${m}:${String(s).padStart(2, '0')} · каждые 15 минут без перезагрузки страницы`;
 }
 
 /* ---------- boot ---------- */

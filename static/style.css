@@ -1030,3 +1030,7 @@ html.ui-biggerid .card .id { font-size: .95rem; font-weight: 700; }
 .up-act button { padding: .15rem .45rem; font-size: .75rem; border-radius: 6px; background: var(--raised); border: 1px solid var(--line); color: var(--text); }
 .upload-line.paused .up-track i { opacity: .45; }
 .up-head { display: flex; align-items: center; gap: .5rem; }
+#report-dlg .report-body { max-height: 68vh; overflow-y: auto; line-height: 1.5; }
+#report-dlg .report-body h1 { font-size: 1.15rem; }
+#report-dlg .report-body h2 { font-size: 1rem; margin-top: 1rem; }
+#report-dlg .report-body table { width: 100%; }
