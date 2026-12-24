@@ -975,3 +975,8 @@ html.ui-biggerid .card .id { font-size: .95rem; font-weight: 700; }
 .up-head { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); }
 .up-track { height: 6px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: .25rem; }
 .up-track i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .15s; }
+
+/* Fornave: day summary */
+.money-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .3rem 0; }
+.money-row input { width: 8rem; text-align: right; padding: .35rem .5rem; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
+.money-total { font-size: 1.1rem; margin: .8rem 0 .3rem; }

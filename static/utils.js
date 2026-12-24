@@ -2541,6 +2541,47 @@ function uiInit() {
 	const dlg = document.getElementById('help-dlg');
 	if (dlg) dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 	if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+	const mbtn = document.getElementById('nav-money'), mdlg = document.getElementById('money-dlg');
+	if (mbtn && mdlg) mbtn.addEventListener('click', () => { moneyRender(); mdlg.showModal(); });
+	if (mdlg) {
+		mdlg.addEventListener('input', (e) => { if (e.target.matches('[data-money]')) moneyTotal(); });
+		const ms = document.getElementById('money-save');
+		if (ms) ms.addEventListener('click', moneySave);
+	}
+}
+
+
+/* ---------- Fornave: day summary (income per service) ---------- */
+const MONEY_SERVICES = [['flowly', 'Flowly'], ['flowlinks', 'FlowLinks'], ['neoads', 'NeoAds'], ['mgram', 'MGRAM'], ['piarflow', 'PiarFlow'], ['trafsly', 'Trafsly']];
+function moneyDay() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function moneyAll() { try { return JSON.parse(localStorage.getItem('kb_money') || '{}') || {}; } catch (e) { return {}; } }
+function moneyFmt(v) { return (Math.round((+v || 0) * 100) / 100).toLocaleString('ru-RU') + ' ₽'; }
+function moneyTotal() {
+	let sum = 0;
+	document.querySelectorAll('#money-rows input').forEach((i) => { sum += +i.value || 0; });
+	const el = document.getElementById('money-total');
+	if (el) el.textContent = moneyFmt(sum);
+}
+function moneyRender() {
+	const all = moneyAll(), today = moneyDay(), cur = all[today] || {};
+	const dl = document.getElementById('money-date');
+	if (dl) dl.textContent = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+	const rows = document.getElementById('money-rows');
+	if (rows) rows.innerHTML = MONEY_SERVICES.map(([k, label]) => `<label class="money-row"><span>${label}</span><input type="number" step="0.01" min="0" inputmode="decimal" data-money="${k}" value="${cur[k] != null ? cur[k] : ''}" placeholder="0"></label>`).join('');
+	const hist = document.getElementById('money-hist');
+	if (hist) {
+		const days = Object.keys(all).filter((d) => d !== today).sort().reverse().slice(0, 7);
+		const sum = (o) => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
+		hist.innerHTML = days.length ? '<b>Прошлые дни:</b> ' + days.map((d) => `${d}: ${moneyFmt(sum(all[d]))}`).join(' · ') : '';
+	}
+	moneyTotal();
+}
+function moneySave() {
+	const all = moneyAll(), today = moneyDay(), day = {};
+	document.querySelectorAll('#money-rows input').forEach((i) => { if (+i.value) day[i.dataset.money] = Math.round((+i.value) * 100) / 100; });
+	all[today] = day;
+	try { localStorage.setItem('kb_money', JSON.stringify(all)); toast('Итоги дня сохранены'); } catch (e) {}
+	moneyRender();
 }
 
 /* ---------- boot ---------- */
