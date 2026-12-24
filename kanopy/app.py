@@ -91,11 +91,12 @@ notify.BASE_URL = URL or f'http://{"127.0.0.1" if HOST in ("0.0.0.0", "::") else
 
 app = Quart(__name__, static_folder=None)
 app.json.sort_keys = False # sorting every reply's keys nearly doubled the cost of encoding the task list
-app.config['MAX_CONTENT_LENGTH'] = 4 * kanban.MAX_FILE # the most any route takes; BODY_MAX is the usual limit
+BIG_BODY = kanban.MAX_FILE + 8 * 1024 * 1024 # an attachment plus its multipart overhead and fields
+app.config['MAX_CONTENT_LENGTH'] = BIG_BODY # the most any route takes; BODY_MAX is the usual limit
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 0 # static files revalidate on every load (a 304 when unchanged), so a deploy shows up as soon as the app reopens
 
 BODY_MAX  = 2 * 1024 * 1024 # bytes in a request body, checked before anything else so a signed-out client cannot make kanopy buffer 100 MB
-BODY_BIG  = {'/api/tasks/<int:task_id>/attachments': 4 * kanban.MAX_FILE, '/api/me/avatar': 1024 * 1024} # the routes that take more
+BODY_BIG  = {'/api/tasks/<int:task_id>/attachments': BIG_BODY, '/api/me/avatar': 1024 * 1024} # the routes that take more
 
 if URL:
 	app.asgi_app = ProxyFixMiddleware(app.asgi_app, mode='legacy', trusted_hops=1) # the proxy's X-Forwarded-For/-Proto give the real client ip (sign-in limit) and https (Secure cookie)

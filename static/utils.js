@@ -1080,7 +1080,7 @@ async function fileUpload(files) {
 		const data = await res.json().catch(() => ({}));
 		if (bar) bar.remove();
 		if (cancelled) return;
-		if (!res.ok) throw new Error(data.error || (res.status === 413 ? 'файл слишком большой' : 'ошибка загрузки'));
+		if (!res.ok) throw new Error(data.error || (res.status === 413 ? 'файл больше 100 МБ' : 'ошибка загрузки'));
 		if (KB.task?.id === id) await kbTaskSaved(data);
 		toast('Файл загружен');
 	});
