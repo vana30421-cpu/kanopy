@@ -1550,6 +1550,7 @@ async def main():
 
 	await kanban.init()
 
+	await accounts.bootstrap_admin()
 	if await accounts.setup_needed():
 		print(f'kanopy has no admin yet; create one at {notify.BASE_URL}/#/setup/{accounts.SETUP_KEY}', flush=True)
 

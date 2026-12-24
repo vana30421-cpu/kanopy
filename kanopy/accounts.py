@@ -21,7 +21,7 @@ from . import notify
 
 INVITE_DAYS  = 7
 SESSION_DAYS = 30
-SETUP_KEY    = secrets.token_urlsafe(16) # the first admin can only be made with this, from the setup link printed at start, so no stranger can claim a fresh board
+SETUP_KEY    = os.environ.get('KANOPY_SETUP_KEY') or secrets.token_urlsafe(16) # the first admin can only be made with this, from the setup link printed at start, so no stranger can claim a fresh board
 PASSWORD_MAX = 256 # characters; scrypt runs on every attempt, so a huge password must never reach it
 PASSWORDS    = os.environ.get('KANOPY_PASSWORDS', '1') != '0' # 0 leaves sign-in and signup to the providers; the first admin still sets up with a password
 TOKEN_ROLES  = {'viewer': 1, 'editor': 2, 'manager': 3, 'owner': 4} # highest role an API token may use
@@ -1254,3 +1254,18 @@ def valid_username(username: str) -> str:
 		raise ValueError('usernames are 2-32 lowercase letters, digits, dashes or underscores')
 
 	return username
+
+
+async def bootstrap_admin() -> None:
+	'''Create the first admin from KANOPY_ADMIN_USER and KANOPY_ADMIN_PASSWORD when the board is empty.'''
+
+	username, password = os.environ.get('KANOPY_ADMIN_USER', ''), os.environ.get('KANOPY_ADMIN_PASSWORD', '')
+	if not username or not password or not await setup_needed():
+		return
+	username = valid_username(username)
+	valid_password(password)
+	async with kanban.connect() as db:
+		await db.execute('BEGIN IMMEDIATE')
+		if not (await db.execute('SELECT 1 FROM users')).fetchone():
+			await db.execute('INSERT INTO users (username, password, is_admin, created) VALUES (?, ?, 1, ?)', (username, await asyncio.to_thread(password_hash, password), kanban.now()))
+	print(f'kanopy admin {username} created from environment', flush=True)
