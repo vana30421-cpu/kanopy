@@ -870,6 +870,16 @@ async def api_bulk() -> dict:
 	return {'changed': changed}
 
 
+@app.post('/api/tasks/archive-done')
+async def api_archive_done() -> dict:
+	'''Move every finished task in the open project (or on the whole board) to the archive.'''
+
+	body = await json_body()
+	project_id = body.get('project_id')
+
+	return {'archived': await kanban.archive_finished(int(project_id) if project_id else None)}
+
+
 @app.post('/api/tasks/<int:task_id>/comments')
 async def api_comment(task_id: int) -> dict:
 	'''Add a comment to a task from the web UI.'''

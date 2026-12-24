@@ -245,6 +245,22 @@ async def archive_done(days: int) -> int:
 		return (await db.execute("UPDATE tasks SET archived = 1 WHERE status = 'done' AND archived = 0 AND done_at < ?", (cutoff,))).rowcount
 
 
+async def archive_finished(project_id: int = None) -> int:
+	'''
+	Archive every finished task in one project subtree, or on the whole visible board; returns how many.
+
+	:param project_id: Project id, or None for every visible project
+	'''
+
+	async with connect() as db:
+		if project_id:
+			await need(db, int(project_id), EDIT)
+		where, params = await visible_where(db, project_id)
+		if where is None:
+			return 0
+		return (await db.execute('UPDATE tasks SET archived = 1 WHERE ' + ' AND '.join(where + ["archived = 0", "status = 'done'"]), params)).rowcount
+
+
 async def assignees_map(db: sqlite3.Connection, task_id: int) -> dict:
 	'''
 	Return {task id: assignee usernames} for one task, the shape summary() takes.

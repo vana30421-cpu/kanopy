@@ -442,6 +442,7 @@ function kbBar() {
 	$('#kb-delete').hidden      = !p || p.role < 4;
 	$('#nav-inbox').classList.toggle('active', KB.view === 'inbox');
 	$('#kb-new-task').hidden    = !!page || KB.view === 'activity';
+	$('#kb-now').hidden         = !!page || KB.view === 'activity';
 	$('#kb-activity').hidden    = !p || !!page;
 	$('#kb-activity').classList.toggle('on', KB.view === 'activity');
 	$('#kb-more').hidden = $('#kb-project-ops').hidden && $('#kb-activity').hidden;
@@ -480,6 +481,27 @@ window.addEventListener('online', () => { outboxFlush().catch(() => {}); });
 window.addEventListener('focus', () => { if (outboxCount()) outboxFlush().catch(() => {}); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && outboxCount()) outboxFlush().catch(() => {}); });
 setInterval(() => { if (outboxCount()) outboxFlush().catch(() => {}); }, 5000);
+
+/* ---------- «Что делать сейчас»: одна задача по правилам Егора ---------- */
+function whatNow() {
+	const open = KB.tasks.filter((t) => t.status !== 'done' && !t.pending);
+	if (!open.length) return toast('Открытых задач нет: всё готово');
+	const d = new Date();
+	const nowKey = `${ymd(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; // local time, same shape as due
+	const dueKey = (t) => (!t.due ? '9999' : t.due.length === 10 ? `${t.due}T23:59` : t.due);
+	const late = (t) => (t.due ? dueKey(t) < nowKey : false);
+	const pick = open.slice().sort((a, b) => {
+		if (late(a) !== late(b)) return late(a) ? -1 : 1;            // overdue first
+		const da = dueKey(a), db = dueKey(b);
+		if (da !== db) return da < db ? -1 : 1;                        // then the nearest deadline; no due date goes last
+		if (a.priority !== b.priority) return b.priority - a.priority; // then the higher priority
+		if ((a.position || 0) !== (b.position || 0)) return (b.position || 0) - (a.position || 0); // the lower in the list is more important
+		return a.id - b.id;
+	})[0];
+	location.hash = taskHref(pick.id);
+	const why = late(pick) ? `просрочено с ${pick.due.slice(0, 16).replace('T', ' ')}` : pick.due ? `срок ${pick.due.slice(0, 16).replace('T', ' ')}` : 'без срока';
+	toast(`Сейчас: #${pick.id} ${pick.title} · ${why}`);
+}
 
 async function kbNewTask(status = 'todo') {
 	const target = project(KB.project)?.role >= 2 ? project(KB.project) : inbox();
@@ -2476,6 +2498,18 @@ function kbBind() {
 		});
 	});
 	$('.column[data-status="done"] .more').onclick = () => { KB.doneLimit += 50; guard(kbLoad); };
+	$('#kb-now').onclick = () => whatNow();
+	$('#kb-done-clear').onclick = async () => {
+		const done = KB.tasks.filter((t) => t.status === 'done');
+		if (!done.length) return toast('Готовых задач нет');
+		const p = project(KB.project);
+		if (!await ask({ title: 'Очистить готовые', text: `Убрать в архив ${done.length} выполненных задач${p ? ` в проекте «${p.title}»` : ''}? Они останутся в архиве и в отчёте.`, ok: 'Убрать', danger: true })) return;
+		await guard(async () => {
+			const r = await api('POST', '/api/tasks/archive-done', { project_id: KB.project });
+			toast(`Убрано в архив: ${r.archived}`);
+			await kbLoad();
+		});
+	};
 	$('#board').addEventListener('click', (e) => {
 		const card = e.target.closest('.card');
 		if (!card || e.target.closest('.open-new')) return;
