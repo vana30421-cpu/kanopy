@@ -3090,6 +3090,67 @@ function reportStop() {
 	reportTimer = reportTick = null;
 }
 
+function reportHtml(r) {
+	/* Итоги дня: блоки с заголовками, без таблиц, читается на телефоне (kanopy #78) */
+	const money = (n) => Number(n || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+	const prio = (p) => (PRIO[p] ? `${p} · ${PRIO[p]}` : 'без приоритета');
+	const status = (s) => `<span class="rep-status ${s}">${esc(STATUS[s] || s)}</span>`;
+	const row = (t) => {
+		const bits = [
+			t.project ? `<span class="rep-proj">${esc(t.project)}</span>` : '',
+			status(t.status),
+			`<span>${esc(prio(t.priority))}</span>`,
+			t.due ? `<span>срок: ${esc(String(t.due).replace('T', ' '))}</span>` : '',
+			t.assignees?.length ? `<span>исполнитель: ${esc(t.assignees.join(', '))}</span>` : '',
+			t.done_at ? `<span class="rep-done">закрыто: ${esc(t.done_at)}</span>` : '',
+			t.sprint ? `<span>спринт: ${esc(t.sprint)}</span>` : '',
+		];
+		return `<li class="rep-item" data-id="${t.id}"><a class="rep-title" href="${taskHref(t.id)}">#${t.id} ${esc(t.title)}</a><div class="rep-meta">${bits.filter(Boolean).join('<span class="sep">·</span>')}</div></li>`;
+	};
+	const list = (items, empty) => items.length ? `<ul class="rep-list">${items.map(row).join('')}</ul>` : `<p class="dim small">${empty}</p>`;
+	const c = r.counts || {};
+	const income = r.income_yesterday;
+	const known = income !== null && income !== undefined;
+	const today = [];
+	const seen = new Set();
+	for (const t of [...(r.done_today || []), ...(r.due_today || []), ...(r.created_today || [])]) if (!seen.has(t.id)) { seen.add(t.id); today.push(t); }
+	const projects = (r.projects || []).filter((p) => p.open + p.done_today > 0).slice(0, 8);
+	const sprints = (r.sprints || []).filter((s) => s.name !== 'Без спринта' || s.total > 0).slice(0, 6);
+	const bar = (done, total) => {
+		const pct = total ? Math.round((done / total) * 100) : 0;
+		return `<div class="rep-bar" role="img" aria-label="${done} из ${total}"><span style="width:${pct}%"></span></div><div class="rep-meta"><span>${done} из ${total} · ${pct}%</span></div>`;
+	};
+	return `
+	<section class="rep-block">
+		<h4>Доход за вчера</h4>
+		<p class="rep-big">${known ? money(income) + ' ₽' : '0 ₽'}</p>
+		<p class="dim small">${known ? 'Запись за ' + esc(r.prev_day_ru || '') + ' из дневного учёта.' : 'Нет данных за ' + esc(r.prev_day_ru || '') + '. Показан 0.'}</p>
+		${known && r.income_yesterday_note ? `<p class="rep-note">${esc(r.income_yesterday_note)}</p>` : ''}
+	</section>
+	<section class="rep-block">
+		<h4>Счётчики</h4>
+		<div class="rep-chips">
+			<span class="rep-chip">сделать: <b>${c.todo || 0}</b></span><span class="rep-chip">в работе: <b>${c.doing || 0}</b></span><span class="rep-chip">готово: <b>${c.done || 0}</b></span><span class="rep-chip ${c.overdue ? 'bad' : ''}">просрочено: <b>${c.overdue || 0}</b></span><span class="rep-chip">закрыто сегодня: <b>${c.done_today || 0}</b></span><span class="rep-chip">закрыто вчера: <b>${r.done_yesterday?.length || 0}</b></span>
+		</div>
+	</section>
+	<section class="rep-block">
+		<h4>Задачи сегодня <span class="dim">${today.length}</span></h4>
+		${list(today, 'Сегодня задач нет.')}
+	</section>
+	<section class="rep-block">
+		<h4>Задачи вчера <span class="dim">${r.prev_day_ru || ''}</span></h4>
+		${list(r.done_yesterday || [], 'Вчера закрытых задач нет.')}
+	</section>
+	<section class="rep-block">
+		<h4>Прогресс по проектам</h4>
+		${projects.length ? projects.map((p) => `<div class="rep-prog"><div class="rep-prog-head"><span class="rep-proj">${esc(p.path)}</span><span class="dim small">в работе ${p.doing}, сделать ${p.todo}</span></div>${bar(p.done_today, p.open + p.done_today)}</div>`).join('') : '<p class="dim small">Нет задач.</p>'}
+	</section>
+	<section class="rep-block">
+		<h4>Спринты</h4>
+		${sprints.length ? sprints.map((s) => `<div class="rep-prog"><div class="rep-prog-head"><span class="rep-proj">${esc(s.name)}</span><span class="dim small">готово ${s.done} из ${s.total}</span></div>${bar(s.done, s.total)}</div>`).join('') : '<p class="dim small">Спринты не заданы.</p>'}
+	</section>`;
+}
+
 async function reportLoad(manual) {
 	const box = document.getElementById('report-body'), meta = document.getElementById('report-meta');
 	if (!box) return;
@@ -3098,7 +3159,7 @@ async function reportLoad(manual) {
 		const r = await api('GET', '/api/report/daily');
 		reportNext = Date.now() + REPORT_EVERY;
 		document.getElementById('report-date').textContent = '· ' + r.day_ru;
-		box.innerHTML = mdHtml(r.markdown || '');
+		box.innerHTML = reportHtml(r);
 		box.dataset.loaded = r.generated;
 		reportClock();
 	} catch (err) {

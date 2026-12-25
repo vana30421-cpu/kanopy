@@ -4,6 +4,7 @@
 #
 # Daily report of the board: what was done today, what is in progress, what is overdue, what is due today and this week, what was created today, and the day's activity.
 
+import re
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -133,12 +134,12 @@ async def daily_report(day: str = None) -> dict:
 
     async with kanban.connect() as db:
         names = await kanban.paths(db)
-        rows = [dict(r) for r in await db.execute('SELECT id, project_id, title, status, priority, due, done_at, created, updated FROM tasks WHERE archived = 0')]
+        rows = [dict(r) for r in await db.execute('SELECT id, project_id, title, status, priority, due, done_at, created, updated, sprint, kind FROM tasks WHERE archived = 0')]
         events = [dict(r) for r in await db.execute('SELECT e.at, e.actor, e.agent, e.field, e.old, e.new, t.id AS task_id, t.title FROM task_events e JOIN tasks t ON t.id = e.task_id ORDER BY e.id DESC LIMIT 5000')]
         comments = [dict(r) for r in await db.execute('SELECT c.created, c.author, c.body, t.id AS task_id, t.title FROM comments c JOIN tasks t ON t.id = c.task_id ORDER BY c.id DESC LIMIT 2000')]
 
     def item(t):
-        return {'id': t['id'], 'title': t['title'], 'project': names.get(t['project_id'], ''), 'project_id': t['project_id'], 'status': t['status'], 'priority': t['priority'] or 0, 'due': t['due'], 'done_at': None, 'created_at': None}
+        return {'id': t['id'], 'title': t['title'], 'project': names.get(t['project_id'], ''), 'project_id': t['project_id'], 'status': t['status'], 'priority': t['priority'] or 0, 'due': t['due'], 'done_at': None, 'created_at': None, 'sprint': t.get('sprint') or '', 'kind': t.get('kind') or 'task', 'assignees': []}
 
     rows.sort(key=lambda t: (t.get('due') or '9999', t.get('priority') if t.get('priority') is not None else 0))
     open_rows = [t for t in rows if t['status'] != 'done']
@@ -216,8 +217,44 @@ async def daily_report(day: str = None) -> dict:
 
     projects = sorted(by_project.values(), key=lambda p: (-p['open'] - p['done_today'], p['path']))
 
+    # ---- yesterday: what was closed and what income was booked ----
+    prev_day = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+    done_yesterday = []
+    for t in rows:
+        if t['status'] == 'done':
+            loc = _local(t.get('done_at') or t.get('updated'), zone)
+            if loc and loc.strftime('%Y-%m-%d') == prev_day:
+                d = item(t)
+                d['done_at'] = loc.strftime('%H:%M')
+                done_yesterday.append((loc, d))
+    done_yesterday.sort(key=lambda pair: pair[0], reverse=True)
+    done_yesterday = [d for _, d in done_yesterday]
+
+    sprints = {}
+    for t in rows:
+        name = t.get('sprint') or 'Без спринта'
+        s = sprints.setdefault(name, {'name': name, 'total': 0, 'done': 0, 'doing': 0, 'todo': 0})
+        s['total'] += 1
+        s[t['status']] = s.get(t['status'], 0) + 1
+    sprint_list = sorted(sprints.values(), key=lambda s: (s['name'] == 'Без спринта', s['name']))
+
+    # assignees for every task the panel shows
+    shown = {d['id'] for d in [*done_today, *done_yesterday, *doing, *todo, *overdue, *due_today, *week]}
+    if shown:
+        async with kanban.connect() as db:
+            marks = ','.join('?' * len(shown))
+            for r in await db.execute(f'SELECT a.task_id, u.username FROM task_assignees a JOIN users u ON u.id = a.user_id WHERE a.task_id IN ({marks}) ORDER BY u.username', tuple(shown)):
+                for pool in (done_today, done_yesterday, doing, todo, overdue, due_today, week):
+                    for d in pool:
+                        if d['id'] == r['task_id'] and r['username'] not in d['assignees']:
+                            d['assignees'].append(r['username'])
+
     rep = {
         'day': day,
+        'prev_day': prev_day,
+        'prev_day_ru': datetime.strptime(prev_day, '%Y-%m-%d').strftime('%d.%m.%Y'),
+        'done_yesterday': done_yesterday,
+        'sprints': sprint_list,
         'day_ru': datetime.strptime(day, '%Y-%m-%d').strftime('%d.%m.%Y'),
         'generated': now.strftime('%d.%m.%Y %H:%M:%S'),
         'tz': str(zone),
@@ -245,12 +282,20 @@ async def daily_report(day: str = None) -> dict:
     }
     rep['finance'] = ''
     rep['finance_updated'] = ''
+    rep['income_yesterday'] = None # None = no record for yesterday, show 0 with "нет данных"
+    rep['income_yesterday_note'] = ''
     try:
         async with kanban.connect() as db:
             row = (await db.execute('SELECT body, updated FROM daily_finance WHERE day = ?', (day,))).fetchone()
             if row:
                 rep['finance'] = row['body'] or ''
                 rep['finance_updated'] = row['updated'] or ''
+            prev = (await db.execute('SELECT body, updated FROM daily_finance WHERE day = ?', (prev_day,))).fetchone()
+            if prev:
+                body = prev['body'] or ''
+                numbers = [float(x.replace(',', '.')) for x in re.findall(r'-?\d[\d\s]*(?:[.,]\d+)?', body)]
+                rep['income_yesterday'] = round(sum(numbers), 2) if numbers else 0.0
+                rep['income_yesterday_note'] = body.strip()[:300]
     except Exception:
         pass
     rep['markdown'] = build_markdown(rep)

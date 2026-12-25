@@ -1034,3 +1034,25 @@ html.ui-biggerid .card .id { font-size: .95rem; font-weight: 700; }
 #report-dlg .report-body h1 { font-size: 1.15rem; }
 #report-dlg .report-body h2 { font-size: 1rem; margin-top: 1rem; }
 #report-dlg .report-body table { width: 100%; }
+/* Итоги дня: блоки, читаемые на телефоне (kanopy #78) */
+.rep-block { border: 1px solid var(--line, #2a2a33); border-radius: 10px; padding: .7rem .8rem; margin: 0 0 .8rem; }
+.rep-block h4 { margin: 0 0 .5rem; font-size: .95rem; }
+.rep-big { font-size: 1.6rem; font-weight: 700; margin: .1rem 0; }
+.rep-note { font-size: .8rem; white-space: pre-wrap; opacity: .8; margin: .4rem 0 0; }
+.rep-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .55rem; }
+.rep-item { border-left: 3px solid var(--line, #2a2a33); padding-left: .55rem; }
+.rep-title { font-weight: 600; text-decoration: none; display: block; line-height: 1.3; }
+.rep-meta { display: flex; flex-wrap: wrap; gap: .25rem .4rem; font-size: .78rem; opacity: .85; margin-top: .15rem; align-items: center; }
+.rep-meta .sep { opacity: .5; }
+.rep-status { padding: 0 .35rem; border-radius: 6px; background: rgba(127,127,127,.18); font-size: .75rem; }
+.rep-status.done { color: #4ade80; }
+.rep-status.doing { color: #60a5fa; }
+.rep-done { color: #4ade80; }
+.rep-proj { font-weight: 600; }
+.rep-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.rep-chip { font-size: .78rem; padding: .15rem .45rem; border-radius: 999px; background: rgba(127,127,127,.15); }
+.rep-chip.bad { color: #f87171; }
+.rep-prog { margin-bottom: .7rem; }
+.rep-prog-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .5rem; font-size: .85rem; margin-bottom: .2rem; }
+.rep-bar { height: 8px; border-radius: 999px; background: rgba(127,127,127,.2); overflow: hidden; }
+.rep-bar span { display: block; height: 100%; background: #4ade80; border-radius: 999px; }
