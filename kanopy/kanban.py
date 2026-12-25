@@ -28,7 +28,7 @@ SAFE_MIME = ('image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif',
 INVERSE  = {'blocking': 'blocked', 'blocked': 'blocking', 'subtask': 'parenttask', 'parenttask': 'subtask', 'related': 'related', 'duplicates': 'duplicateof', 'duplicateof': 'duplicates', 'precedes': 'follows', 'follows': 'precedes'}
 LABEL_RE = re.compile(r'^[a-z]+:[a-z0-9][a-z0-9._-]*$')
 LABEL_MAX = 64 # characters in a label name
-ADDED     = (('teams', 'webhook_format', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_by', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_agent', "TEXT NOT NULL DEFAULT ''"), ('notifications', 'comment_id', 'INTEGER'), ('tasks', 'sprint', 'TEXT'), ('tasks', 'my_day', 'INTEGER NOT NULL DEFAULT 0'), ('tasks', 'kind', "TEXT NOT NULL DEFAULT 'task'")) + tuple(('users', column, "TEXT NOT NULL DEFAULT ''") for column in ('status_emoji', 'status_text', 'status_until', 'location', 'website', 'socials', 'pgp_key')) # columns added after 1.8.2, put on boards made before them
+ADDED     = (('teams', 'webhook_format', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_by', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_agent', "TEXT NOT NULL DEFAULT ''"), ('notifications', 'comment_id', 'INTEGER'), ('tasks', 'sprint', 'TEXT'), ('tasks', 'my_day', 'INTEGER NOT NULL DEFAULT 0'), ('tasks', 'kind', "TEXT NOT NULL DEFAULT 'task'"), ('tasks', 'points', 'INTEGER'), ('tasks', 'severity', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'important', 'INTEGER NOT NULL DEFAULT 0')) + tuple(('users', column, "TEXT NOT NULL DEFAULT ''") for column in ('status_emoji', 'status_text', 'status_until', 'location', 'website', 'socials', 'pgp_key')) # columns added after 1.8.2, put on boards made before them
 MAX_DEPTH = 16 # project levels from the top, so a runaway path cannot make every permission check slow
 LIMITS   = {'project name': 64, 'task title': 200, 'description': 100_000, 'comment': 20_000, 'project description': 10_000, 'folder': 255, 'file name': 255} # most characters each may hold
 STATUSES = ('todo', 'doing', 'done')
@@ -245,6 +245,25 @@ async def apply_fields(db: sqlite3.Connection, task_id: int, data: dict, log: bo
 		await db.execute('UPDATE tasks SET my_day = ? WHERE id = ?', (mine, task_id))
 		if mine != row['my_day']:
 			await note('my_day', str(row['my_day']), str(mine))
+
+	if 'points' in data: # story points (Azure DevOps)
+		points = data['points']
+		points = None if points in (None, '') else int(points)
+		await db.execute('UPDATE tasks SET points = ? WHERE id = ?', (points, task_id))
+		if points != row['points']:
+			await note('points', row['points'], points)
+
+	if 'severity' in data: # bug severity
+		severity = (data['severity'] or '').strip().lower()
+		await db.execute('UPDATE tasks SET severity = ? WHERE id = ?', (severity, task_id))
+		if severity != row['severity']:
+			await note('severity', row['severity'], severity)
+
+	if 'important' in data: # Star / Important (Microsoft To Do)
+		imp = 1 if data['important'] else 0
+		await db.execute('UPDATE tasks SET important = ? WHERE id = ?', (imp, task_id))
+		if imp != row['important']:
+			await note('important', str(row['important']), str(imp))
 
 	if data.get('status') and data['status'] != row['status']:
 		await set_status(db, task_id, data['status'], log)
@@ -1692,7 +1711,7 @@ def summary(row: sqlite3.Row, names: dict, tags: dict, notes: dict, files: dict,
 	'''
 
 	checks = CHECK_RE.findall(row['description'])
-	data   = {key: row[key] for key in ('id', 'project_id', 'title', 'status', 'kind', 'priority', 'due', 'remind_at', 'repeat', 'position', 'done_at', 'updated', 'archived', 'claimed_by', 'sprint', 'my_day')}
+	data   = {key: row[key] for key in ('id', 'project_id', 'title', 'status', 'kind', 'priority', 'due', 'remind_at', 'repeat', 'position', 'done_at', 'updated', 'archived', 'claimed_by', 'sprint', 'my_day', 'points', 'severity', 'important')}
 
 	data = dict(data, project=names[row['project_id']], labels=tags.get(row['id'], []), checks=[sum(c != ' ' for c in checks), len(checks)], comments=notes.get(row['id'], 0), files=files.get(row['id'], 0), assignees=people.get(row['id'], []), created_by=row['created_by'], created_agent=row['created_agent'])
 
