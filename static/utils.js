@@ -2073,6 +2073,7 @@ function kbDrawer() {
 				<label>Приоритет<select data-field="priority">${opts(PRIO.map((p, i) => [i, i ? `${i} · ${p}` : p]), t.priority)}</select></label>
 				<label>Срок (дата и время)<input type="datetime-local" data-field="due" value="${esc((t.due || '').slice(0, 16))}"></label>
 				<label>Напоминание<input type="datetime-local" data-field="remind_at" value="${esc((t.remind_at || '').slice(0, 16))}"></label>
+				<label class="myday" title="Задача в моём дне на сегодня"><input type="checkbox" data-field="my_day"${t.my_day ? ' checked' : ''}> Мой день</label>
 				<label title="daily, weekly, monthly, yearly, every 3 days, weekdays, mon wed fri; marking it done makes the next one">Повтор<input data-field="repeat" list="repeat-list" placeholder="нет" value="${esc(t.repeat || '')}" spellcheck="false"><datalist id="repeat-list">${['daily', 'weekdays', 'weekly', 'every 2 weeks', 'monthly', 'yearly'].map((r) => `<option value="${r}">`).join('')}</datalist></label>
 			</div>`;
 	const labels = `<section>
@@ -2606,7 +2607,7 @@ function paneBind(drawer) {
 		}
 		const field = el.dataset.field;
 		if (!field) return;
-		const value = ['project_id', 'priority'].includes(field) ? parseInt(el.value, 10) : el.value;
+		const value = field === 'my_day' ? el.checked : ['project_id', 'priority'].includes(field) ? parseInt(el.value, 10) : el.value;
 		if (field === 'title' && !value.trim()) return kbDrawer();
 		kbPatch({ [field]: value });
 	});

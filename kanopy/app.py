@@ -1165,6 +1165,69 @@ async def api_task_update(task_id: int) -> dict:
 	return after
 
 
+CHECK_LINE = re.compile(r'^\s*[-*+]\s+\[([ xX])\]\s*(.*)$', re.M)
+
+
+def checklist_lines(md: str) -> list:
+	'''Return the checklist lines of a description as (start, end, done, text).'''
+
+	return [(m.start(), m.end(), m.group(1) != ' ', m.group(2)) for m in CHECK_LINE.finditer(md or '')]
+
+
+@app.post('/api/tasks/<int:task_id>/checklist')
+async def api_checklist_add(task_id: int) -> dict:
+	'''Add a checklist step to a task (stored as a "- [ ] " line in the description).'''
+
+	body = await json_body()
+	text = str(body.get('text') or '').strip()
+	if not text:
+		return {'error': 'text is required'}, 400
+	before = await kanban.task(task_id)
+	md     = (before['description'] or '').rstrip()
+	after  = await kanban.task_update(task_id, {'description': (md + '\n' if md else '') + '- [ ] ' + text, 'description_was': before['description']})
+	await notify.task_event(before, after)
+
+	return after
+
+
+@app.patch('/api/tasks/<int:task_id>/checklist/<int:index>')
+async def api_checklist_tick(task_id: int, index: int) -> dict:
+	'''Tick or untick checklist step number index (0-based).'''
+
+	body    = await json_body()
+	checked = bool(body.get('checked', True))
+	before  = await kanban.task(task_id)
+	md      = before['description'] or ''
+	lines   = checklist_lines(md)
+	if index < 0 or index >= len(lines):
+		return {'error': 'no such checklist step'}, 404
+	start, end, _, _ = lines[index]
+	line = md[start:end]
+	line = re.sub(r'\[[ xX]\]', '[x]' if checked else '[ ]', line, count=1)
+	after = await kanban.task_update(task_id, {'description': md[:start] + line + md[end:], 'description_was': md})
+	await notify.task_event(before, after)
+
+	return after
+
+
+@app.delete('/api/tasks/<int:task_id>/checklist/<int:index>')
+async def api_checklist_remove(task_id: int, index: int) -> dict:
+	'''Remove checklist step number index (0-based).'''
+
+	before = await kanban.task(task_id)
+	md     = before['description'] or ''
+	lines  = checklist_lines(md)
+	if index < 0 or index >= len(lines):
+		return {'error': 'no such checklist step'}, 404
+	start, end, _, _ = lines[index]
+	if md[end:end + 1] == '\n':
+		end += 1
+	after = await kanban.task_update(task_id, {'description': md[:start] + md[end:], 'description_was': md})
+	await notify.task_event(before, after)
+
+	return after
+
+
 @app.get('/api/tasks')
 async def api_tasks() -> dict:
 	'''Return task cards for all projects or one project subtree; done_limit keeps only that many finished tasks, newest first, and reports how many there are; brief=1 returns slim rows.'''

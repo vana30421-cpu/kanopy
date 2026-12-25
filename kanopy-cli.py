@@ -2,6 +2,7 @@
 """kanopy-cli: управление kanopy из терминала. Один файл, только стандартная библиотека Python."""
 
 import json
+import re
 import os
 import sys
 import urllib.error
@@ -177,6 +178,50 @@ def cmd_comment(args):
 	print('Комментарий добавлен')
 
 
+def cmd_steps(args):
+	'''kanopy-cli steps <id> | steps <id> add "текст" | steps <id> done N | steps <id> undo N | steps <id> rm N'''
+	if not args:
+		die('Использование: kanopy-cli steps <id> [add "текст" | done N | undo N | rm N]')
+	tid = args[0]
+	if len(args) < 2:
+		out = req('GET', '/api/tasks/' + tid)
+		t = out.get('task') or out
+		md = t.get('description') or ''
+		items = re.findall(r'^\s*[-*+]\s+\[([ xX])\]\s*(.*)$', md, re.M)
+		for i, (mark, text) in enumerate(items):
+			print('%d. [%s] %s' % (i, 'x' if mark != ' ' else ' ', text))
+		if items:
+			print('Готово: %d/%d' % (sum(1 for m, _ in items if m != ' '), len(items)))
+		else:
+			print('Шагов нет')
+		return
+	act = args[1]
+	if act == 'add':
+		req('POST', '/api/tasks/%s/checklist' % tid, {'text': ' '.join(args[2:])})
+		print('Шаг добавлен')
+	elif act in ('done', 'undo'):
+		req('PATCH', '/api/tasks/%s/checklist/%s' % (tid, args[2]), {'checked': act == 'done'})
+		print('Шаг %s' % ('отмечен' if act == 'done' else 'снят'))
+	elif act == 'rm':
+		req('DELETE', '/api/tasks/%s/checklist/%s' % (tid, args[2]))
+		print('Шаг удалён')
+	else:
+		die('Неизвестное действие: ' + act)
+
+
+def cmd_myday(args):
+	'''kanopy-cli myday <id> [on|off] — без флага показать, с флагом переключить «Мой день».'''
+	if not args:
+		die('Использование: kanopy-cli myday <id> [on|off]')
+	if len(args) > 1:
+		req('PATCH', '/api/tasks/' + args[0], {'my_day': args[1] not in ('off', '0', 'false')})
+		print('#%s мой день: %s' % (args[0], args[1]))
+		return
+	out = req('GET', '/api/tasks/' + args[0])
+	t = out.get('task') or out
+	print('#%s мой день: %s' % (t.get('id'), 'да' if t.get('my_day') else 'нет'))
+
+
 def cmd_search(args):
 	if not args:
 		die('Использование: kanopy-cli search "слово"')
@@ -197,12 +242,12 @@ def cmd_import(args):
 	die('Импорт пока только через веб-версию (Настройки -> Данные)')
 
 
-CMDS = {'login': cmd_login, 'projects': cmd_projects, 'list': cmd_list, 'add': cmd_add, 'show': cmd_show, 'move': cmd_move, 'done': lambda a: cmd_move([a[0], 'done']) if a else die('kanopy-cli done <id>'), 'rm': cmd_rm, 'comment': cmd_comment, 'search': cmd_search, 'export': cmd_export, 'import': cmd_import}
+CMDS = {'login': cmd_login, 'projects': cmd_projects, 'list': cmd_list, 'add': cmd_add, 'show': cmd_show, 'move': cmd_move, 'done': lambda a: cmd_move([a[0], 'done']) if a else die('kanopy-cli done <id>'), 'rm': cmd_rm, 'comment': cmd_comment, 'steps': cmd_steps, 'myday': cmd_myday, 'search': cmd_search, 'export': cmd_export, 'import': cmd_import}
 
 
 def main():
 	if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help', 'help'):
-		print('kanopy-cli: команды\n  login <url> <логин> <пароль>\n  projects\n  list [--status todo|doing|done] [--sprint NAME] [--my-day] [--kind task|bug]\n  add "Название" [--project X] [--priority 0-5] [--due YYYY-MM-DDTHH:MM] [--description "..."] [--sprint NAME] [--my-day] [--assignee USER] [--kind task|bug]\n  show <id>\n  move <id> <todo|doing|done>\n  done <id>\n  rm <id>\n  comment <id> "текст"\n  search "слово"\n  export [file.json]')
+		print('kanopy-cli: команды\n  login <url> <логин> <пароль>\n  projects\n  list [--status todo|doing|done] [--sprint NAME] [--my-day] [--kind task|bug]\n  add "Название" [--project X] [--priority 0-5] [--due YYYY-MM-DDTHH:MM] [--description "..."] [--sprint NAME] [--my-day] [--assignee USER] [--kind task|bug]\n  show <id>\n  move <id> <todo|doing|done>\n  done <id>\n  rm <id>\n  comment <id> "текст"\n  steps <id> [add "текст" | done N | undo N | rm N]\n  myday <id> [on|off]\n  search "слово"\n  export [file.json]')
 		return
 	cmd = sys.argv[1]
 	if cmd not in CMDS:
