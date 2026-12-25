@@ -83,6 +83,8 @@ TOOLS  = [ # (name, description, properties, required, annotations)
 		'assign'        : {**LIST, 'description': 'usernames'},
 		'unassign'      : {**LIST, 'description': 'usernames'},
 		'priority'      : {**INT, 'description': '1-5, 0 clears'},
+		'sprint'        : {**STR, 'description': 'iteration a task is planned for, e.g. "Sprint 1"; "" clears'},
+		'my_day'        : {**BOOL, 'description': 'true puts the task in My Day, false takes it out'},
 		'due'           : {**STR, 'description': 'YYYY-MM-DD, "" clears'},
 		'remind_at'     : {**STR, 'description': 'YYYY-MM-DDTHH:MM local, "" clears'},
 		'repeat'        : {**STR, 'description': 'daily, weekly, monthly, yearly, every N days/weeks/months/years, weekdays, or mon,wed,fri; done makes the next copy; "" stops'},
@@ -768,7 +770,7 @@ async def save_task(args: dict, agent: str) -> str:
 				out.append(f'#{task_id} error: {exc}')
 		return '\n'.join(out)
 
-	fields = {key: args[key] for key in ('title', 'description', 'priority', 'due', 'remind_at', 'repeat', 'status') if key in args}
+	fields = {key: args[key] for key in ('title', 'description', 'priority', 'due', 'remind_at', 'repeat', 'status', 'sprint', 'my_day') if key in args}
 
 	new_path = None
 	if args.get('project'):

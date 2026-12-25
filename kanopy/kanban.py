@@ -28,7 +28,7 @@ SAFE_MIME = ('image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif',
 INVERSE  = {'blocking': 'blocked', 'blocked': 'blocking', 'subtask': 'parenttask', 'parenttask': 'subtask', 'related': 'related', 'duplicates': 'duplicateof', 'duplicateof': 'duplicates', 'precedes': 'follows', 'follows': 'precedes'}
 LABEL_RE = re.compile(r'^[a-z]+:[a-z0-9][a-z0-9._-]*$')
 LABEL_MAX = 64 # characters in a label name
-ADDED     = (('teams', 'webhook_format', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_by', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_agent', "TEXT NOT NULL DEFAULT ''"), ('notifications', 'comment_id', 'INTEGER')) + tuple(('users', column, "TEXT NOT NULL DEFAULT ''") for column in ('status_emoji', 'status_text', 'status_until', 'location', 'website', 'socials', 'pgp_key')) # columns added after 1.8.2, put on boards made before them
+ADDED     = (('teams', 'webhook_format', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_by', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_agent', "TEXT NOT NULL DEFAULT ''"), ('notifications', 'comment_id', 'INTEGER'), ('tasks', 'sprint', 'TEXT'), ('tasks', 'my_day', 'INTEGER NOT NULL DEFAULT 0')) + tuple(('users', column, "TEXT NOT NULL DEFAULT ''") for column in ('status_emoji', 'status_text', 'status_until', 'location', 'website', 'socials', 'pgp_key')) # columns added after 1.8.2, put on boards made before them
 MAX_DEPTH = 16 # project levels from the top, so a runaway path cannot make every permission check slow
 LIMITS   = {'project name': 64, 'task title': 200, 'description': 100_000, 'comment': 20_000, 'project description': 10_000, 'folder': 255, 'file name': 255} # most characters each may hold
 STATUSES = ('todo', 'doing', 'done')
@@ -74,6 +74,8 @@ CREATE TABLE IF NOT EXISTS tasks (
 	done_at     TEXT,
 	archived    INTEGER NOT NULL DEFAULT 0,
 	repeat      TEXT,
+	sprint      TEXT, -- iteration a task is planned for (Azure DevOps style)
+	my_day      INTEGER NOT NULL DEFAULT 0, -- in the owner's My Day list (Microsoft To Do style)
 	claimed_by  TEXT,
 	repeat_day  INTEGER -- day of month a monthly/yearly repeat aims for, so the 31st comes back after a short month
 );
@@ -221,6 +223,18 @@ async def apply_fields(db: sqlite3.Connection, task_id: int, data: dict, log: bo
 		await db.execute('UPDATE tasks SET repeat = ?, repeat_day = NULL WHERE id = ?', (spec, task_id))
 		if spec != row['repeat']:
 			await note('repeat', row['repeat'], spec)
+
+	if 'sprint' in data:
+		sprint = (data['sprint'] or '').strip() or None
+		await db.execute('UPDATE tasks SET sprint = ? WHERE id = ?', (sprint, task_id))
+		if sprint != row['sprint']:
+			await note('sprint', row['sprint'], sprint)
+
+	if 'my_day' in data:
+		mine = 1 if data['my_day'] else 0
+		await db.execute('UPDATE tasks SET my_day = ? WHERE id = ?', (mine, task_id))
+		if mine != row['my_day']:
+			await note('my_day', str(row['my_day']), str(mine))
 
 	if data.get('status') and data['status'] != row['status']:
 		await set_status(db, task_id, data['status'], log)
@@ -1668,7 +1682,7 @@ def summary(row: sqlite3.Row, names: dict, tags: dict, notes: dict, files: dict,
 	'''
 
 	checks = CHECK_RE.findall(row['description'])
-	data   = {key: row[key] for key in ('id', 'project_id', 'title', 'status', 'priority', 'due', 'remind_at', 'repeat', 'position', 'done_at', 'updated', 'archived', 'claimed_by')}
+	data   = {key: row[key] for key in ('id', 'project_id', 'title', 'status', 'priority', 'due', 'remind_at', 'repeat', 'position', 'done_at', 'updated', 'archived', 'claimed_by', 'sprint', 'my_day')}
 
 	data = dict(data, project=names[row['project_id']], labels=tags.get(row['id'], []), checks=[sum(c != ' ' for c in checks), len(checks)], comments=notes.get(row['id'], 0), files=files.get(row['id'], 0), assignees=people.get(row['id'], []), created_by=row['created_by'], created_agent=row['created_agent'])
 
@@ -1776,7 +1790,7 @@ async def done_count(project_id: int = None) -> int:
 			return 0
 		return (await db.execute('SELECT COUNT(*) FROM tasks WHERE ' + ' AND '.join(where + ["archived = 0", "status = 'done'"]), params)).fetchone()[0]
 
-async def tasks(project_id: int = None, archived: bool = False, statuses: list = None, ids: list = None, labels: list = None, assignee: str = None, priority_min: int = 0, due_before: str = None, updated_since: str = None, scheduled: bool = False, brief: bool = False, done_limit: int = None) -> list:
+async def tasks(project_id: int = None, archived: bool = False, statuses: list = None, ids: list = None, labels: list = None, assignee: str = None, priority_min: int = 0, due_before: str = None, updated_since: str = None, scheduled: bool = False, brief: bool = False, done_limit: int = None, sprint: str = None, my_day: bool = False) -> list:
 	'''
 	Return card summaries for the tasks the user can see, filtered in SQL.
 
@@ -1792,6 +1806,8 @@ async def tasks(project_id: int = None, archived: bool = False, statuses: list =
 	:param scheduled: Only tasks with a due date, a reminder, or in doing (what notifications look at)
 	:param brief: Return only id, project, title, status, priority and updated, for sorting or suggestions before loading whole cards
 	:param done_limit: Keep every open task but only this many of the most recently finished
+	:param sprint: Only tasks in this iteration
+	:param my_day: Only tasks put in My Day
 	'''
 
 	async with connect() as db:
@@ -1821,6 +1837,11 @@ async def tasks(project_id: int = None, archived: bool = False, statuses: list =
 			params.append(updated_since)
 		if scheduled:
 			where.append("(due IS NOT NULL OR remind_at IS NOT NULL OR status = 'doing')")
+		if sprint:
+			where.append('sprint = ?')
+			params.append(sprint)
+		if my_day:
+			where.append('my_day = 1')
 		if done_limit is not None:
 			base = ' AND '.join(where + ["status = 'done'"])
 			where.append(f"(status != 'done' OR id IN (SELECT id FROM tasks WHERE {base} ORDER BY done_at DESC, id DESC LIMIT ?))")

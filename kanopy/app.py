@@ -1171,14 +1171,16 @@ async def api_tasks() -> dict:
 
 	project = request.args.get('project', type=int)
 	limit   = request.args.get('done_limit', type=int)
+	sprint  = request.args.get('sprint') or None # iteration filter: ?sprint=Sprint 1
+	my_day  = request.args.get('my_day') in ('1', 'true', 'yes')
 
 	if request.args.get('brief'): # id, title, project and status only, for the link box
-		return {'tasks': await kanban.tasks(project, brief=True)}
+		return {'tasks': await kanban.tasks(project, brief=True, sprint=sprint, my_day=my_day)}
 
 	if limit is None:
-		return {'tasks': await kanban.tasks(project)}
+		return {'tasks': await kanban.tasks(project, sprint=sprint, my_day=my_day)}
 
-	return {'tasks': await kanban.tasks(project, done_limit=limit), 'done_total': await kanban.done_count(project)}
+	return {'tasks': await kanban.tasks(project, done_limit=limit, sprint=sprint, my_day=my_day), 'done_total': await kanban.done_count(project)}
 
 
 @app.get('/api/trash')
