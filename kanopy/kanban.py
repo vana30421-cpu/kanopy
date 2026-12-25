@@ -28,7 +28,7 @@ SAFE_MIME = ('image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif',
 INVERSE  = {'blocking': 'blocked', 'blocked': 'blocking', 'subtask': 'parenttask', 'parenttask': 'subtask', 'related': 'related', 'duplicates': 'duplicateof', 'duplicateof': 'duplicates', 'precedes': 'follows', 'follows': 'precedes'}
 LABEL_RE = re.compile(r'^[a-z]+:[a-z0-9][a-z0-9._-]*$')
 LABEL_MAX = 64 # characters in a label name
-ADDED     = (('teams', 'webhook_format', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_by', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_agent', "TEXT NOT NULL DEFAULT ''"), ('notifications', 'comment_id', 'INTEGER'), ('tasks', 'sprint', 'TEXT'), ('tasks', 'my_day', 'INTEGER NOT NULL DEFAULT 0'), ('tasks', 'kind', "TEXT NOT NULL DEFAULT 'task'"), ('tasks', 'points', 'INTEGER'), ('tasks', 'severity', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'important', 'INTEGER NOT NULL DEFAULT 0')) + tuple(('users', column, "TEXT NOT NULL DEFAULT ''") for column in ('status_emoji', 'status_text', 'status_until', 'location', 'website', 'socials', 'pgp_key')) # columns added after 1.8.2, put on boards made before them
+ADDED     = (('teams', 'webhook_format', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_by', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_agent', "TEXT NOT NULL DEFAULT ''"), ('notifications', 'comment_id', 'INTEGER'), ('tasks', 'sprint', 'TEXT'), ('tasks', 'my_day', 'INTEGER NOT NULL DEFAULT 0'), ('tasks', 'kind', "TEXT NOT NULL DEFAULT 'task'"), ('tasks', 'bucket', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'starts', 'TEXT'), ('tasks', 'points', 'INTEGER'), ('tasks', 'severity', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'important', 'INTEGER NOT NULL DEFAULT 0')) + tuple(('users', column, "TEXT NOT NULL DEFAULT ''") for column in ('status_emoji', 'status_text', 'status_until', 'location', 'website', 'socials', 'pgp_key')) # columns added after 1.8.2, put on boards made before them
 MAX_DEPTH = 16 # project levels from the top, so a runaway path cannot make every permission check slow
 LIMITS   = {'project name': 64, 'task title': 200, 'description': 100_000, 'comment': 20_000, 'project description': 10_000, 'folder': 255, 'file name': 255} # most characters each may hold
 STATUSES = ('todo', 'doing', 'done')
@@ -78,6 +78,8 @@ CREATE TABLE IF NOT EXISTS tasks (
 	repeat      TEXT,
 	sprint      TEXT, -- iteration a task is planned for (Azure DevOps style)
 	my_day      INTEGER NOT NULL DEFAULT 0, -- in the owner's My Day list (Microsoft To Do style)
+	bucket      TEXT    NOT NULL DEFAULT '', -- column inside a project (Microsoft Planner bucket)
+	starts      TEXT, -- start date (Microsoft Planner start date)
 	claimed_by  TEXT,
 	repeat_day  INTEGER -- day of month a monthly/yearly repeat aims for, so the 31st comes back after a short month
 );
@@ -225,6 +227,20 @@ async def apply_fields(db: sqlite3.Connection, task_id: int, data: dict, log: bo
 		await db.execute('UPDATE tasks SET repeat = ?, repeat_day = NULL WHERE id = ?', (spec, task_id))
 		if spec != row['repeat']:
 			await note('repeat', row['repeat'], spec)
+
+	if 'bucket' in data: # Planner bucket: a named column inside the project
+		bucket = (data['bucket'] or '').strip()
+		await db.execute('UPDATE tasks SET bucket = ? WHERE id = ?', (bucket, task_id))
+		if bucket != row['bucket']:
+			await note('bucket', row['bucket'], bucket)
+
+	if 'starts' in data: # start date, kept next to the due date
+		value = (data['starts'] or '').strip() or None
+		if value and len(value) < 10:
+			raise ValueError('starts must look like YYYY-MM-DD')
+		await db.execute('UPDATE tasks SET starts = ? WHERE id = ?', (value, task_id))
+		if value != row['starts']:
+			await note('starts', row['starts'], value)
 
 	if 'kind' in data:
 		kind = (data['kind'] or 'task').strip().lower() or 'task'
@@ -1711,7 +1727,7 @@ def summary(row: sqlite3.Row, names: dict, tags: dict, notes: dict, files: dict,
 	'''
 
 	checks = CHECK_RE.findall(row['description'])
-	data   = {key: row[key] for key in ('id', 'project_id', 'title', 'status', 'kind', 'priority', 'due', 'remind_at', 'repeat', 'position', 'done_at', 'updated', 'archived', 'claimed_by', 'sprint', 'my_day', 'points', 'severity', 'important')}
+	data   = {key: row[key] for key in ('id', 'project_id', 'title', 'status', 'kind', 'bucket', 'starts', 'priority', 'due', 'remind_at', 'repeat', 'position', 'done_at', 'updated', 'archived', 'claimed_by', 'sprint', 'my_day', 'points', 'severity', 'important')}
 
 	data = dict(data, project=names[row['project_id']], labels=tags.get(row['id'], []), checks=[sum(c != ' ' for c in checks), len(checks)], comments=notes.get(row['id'], 0), files=files.get(row['id'], 0), assignees=people.get(row['id'], []), created_by=row['created_by'], created_agent=row['created_agent'])
 
@@ -1819,7 +1835,7 @@ async def done_count(project_id: int = None) -> int:
 			return 0
 		return (await db.execute('SELECT COUNT(*) FROM tasks WHERE ' + ' AND '.join(where + ["archived = 0", "status = 'done'"]), params)).fetchone()[0]
 
-async def tasks(project_id: int = None, archived: bool = False, statuses: list = None, ids: list = None, labels: list = None, assignee: str = None, priority_min: int = 0, due_before: str = None, updated_since: str = None, scheduled: bool = False, brief: bool = False, done_limit: int = None, sprint: str = None, my_day: bool = False, kind: str = None) -> list:
+async def tasks(project_id: int = None, archived: bool = False, statuses: list = None, ids: list = None, labels: list = None, assignee: str = None, priority_min: int = 0, due_before: str = None, updated_since: str = None, scheduled: bool = False, brief: bool = False, done_limit: int = None, sprint: str = None, my_day: bool = False, kind: str = None, bucket: str = None, important: bool = False) -> list:
 	'''
 	Return card summaries for the tasks the user can see, filtered in SQL.
 
@@ -1838,6 +1854,8 @@ async def tasks(project_id: int = None, archived: bool = False, statuses: list =
 	:param sprint: Only tasks in this iteration
 	:param my_day: Only tasks put in My Day
 	:param kind: Only task or only bug
+	:param bucket: Only tasks in this Planner bucket
+	:param important: Only important tasks
 	'''
 
 	async with connect() as db:
@@ -1875,6 +1893,11 @@ async def tasks(project_id: int = None, archived: bool = False, statuses: list =
 		if kind:
 			where.append('kind = ?')
 			params.append(kind)
+		if bucket:
+			where.append('bucket = ?')
+			params.append(bucket)
+		if important:
+			where.append('important = 1')
 		if done_limit is not None:
 			base = ' AND '.join(where + ["status = 'done'"])
 			where.append(f"(status != 'done' OR id IN (SELECT id FROM tasks WHERE {base} ORDER BY done_at DESC, id DESC LIMIT ?))")

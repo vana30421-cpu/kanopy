@@ -367,9 +367,15 @@ function kbTeam(name) {
 
 function kbMatch(task) {
 	const terms = $('#kb-filter').value.toLowerCase().split(/\s+/).filter(Boolean).map((term) => term === '@me' && KB.me ? '@' + KB.me.username : term);
-	const hay   = `#${task.id} ${task.title} ${task.project} ${task.labels.join(' ')} p${task.priority} ${task.assignees.map((a) => '@' + a).join(' ')}`.toLowerCase();
+	const hay   = `#${task.id} ${task.title} ${task.project} ${task.labels.join(' ')} p${task.priority} ${task.assignees.map((a) => '@' + a).join(' ')} ${task.bucket || ''} ${task.sprint || ''}`.toLowerCase();
 	return terms.every((term) => {
 		const team = term.startsWith('team:') && kbTeam(term.slice(5)); // team:name = tasks on projects shared with that team; an unknown team matches as text
+		if (term === 'важно' || term === 'important') return !!task.important;
+		if (term === 'мне' || term === 'assigned') return task.assignees.includes(KB.me?.username);
+		if (term === 'плановые') return !!(task.due || task.repeat) && task.status !== 'done';
+		if (term === 'выполненные') return task.status === 'done';
+		if (term.startsWith('bucket:') || term.startsWith('бакет:')) return String(task.bucket || '').toLowerCase().includes(term.split(':').slice(1).join(':'));
+		if (term.startsWith('sprint:') || term.startsWith('спринт:')) return String(task.sprint || '').toLowerCase().includes(term.split(':').slice(1).join(':'));
 		return team ? team.has(task.project_id) : hay.includes(term);
 	});
 }
@@ -384,6 +390,8 @@ function kbCard(t) {
 		doneAt ? `<span class="done-at" title="Выполнено ${doneAt.toLocaleString()}">${SVG.check}${doneAt.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' })} ${doneAt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</span>` : '',
 		...t.labels.map((l) => chip(l)),
 		due ? `<span class="due${late}">${SVG.clock}${new Date(due + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>` : '',
+		t.important ? `<span class="star" title="Важно">⭐</span>` : '',
+		t.bucket ? `<span class="bucket" title="Бакет">▤ ${esc(t.bucket)}</span>` : '',
 		t.repeat ? `<span title="Repeats ${esc(t.repeat)}">${SVG.repeat}</span>` : '',
 		t.checks[1] ? `<span class="${t.checks[0] === t.checks[1] ? 'ok' : ''}">${SVG.check}${t.checks[0]}/${t.checks[1]}</span>` : '',
 		t.comments ? `<span>${SVG.chat}${t.comments}</span>` : '',
@@ -2074,6 +2082,9 @@ function kbDrawer() {
 				<label>Срок (дата и время)<input type="datetime-local" data-field="due" value="${esc((t.due || '').slice(0, 16))}"></label>
 				<label>Напоминание<input type="datetime-local" data-field="remind_at" value="${esc((t.remind_at || '').slice(0, 16))}"></label>
 				<label class="myday" title="Задача в моём дне на сегодня"><input type="checkbox" data-field="my_day"${t.my_day ? ' checked' : ''}> Мой день</label>
+				<label class="myday" title="Важная задача"><input type="checkbox" data-field="important"${t.important ? ' checked' : ''}> ⭐ Важно</label>
+				<label title="Бакет (колонка внутри проекта, как в Planner)">Бакет<input data-field="bucket" value="${esc(t.bucket || '')}" placeholder="например: В работе" spellcheck="false"></label>
+				<label title="Дата начала">Начало<input type="datetime-local" data-field="starts" value="${esc((t.starts || '').slice(0, 16))}"></label>
 				<label title="daily, weekly, monthly, yearly, every 3 days, weekdays, mon wed fri; marking it done makes the next one">Повтор<input data-field="repeat" list="repeat-list" placeholder="нет" value="${esc(t.repeat || '')}" spellcheck="false"><datalist id="repeat-list">${['daily', 'weekdays', 'weekly', 'every 2 weeks', 'monthly', 'yearly'].map((r) => `<option value="${r}">`).join('')}</datalist></label>
 			</div>`;
 	const labels = `<section>
@@ -2385,6 +2396,13 @@ async function kbRoute(hash) {
 
 function kbBind() {
 	$('#kb-filter').addEventListener('input', () => { kbTree(); kbRender(); });
+	$('#kb-presets')?.addEventListener('click', (e) => {
+		const btn = e.target.closest('[data-preset]');
+		if (!btn) return;
+		$('#kb-filter').value = btn.dataset.preset;
+		kbTree(); kbRender();
+		for (const b of document.querySelectorAll('#kb-presets button')) b.classList.toggle('on', b === btn);
+	});
 	dndBind();
 	$('#search-q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => guard(searchRun), 200); });
 	$('#search-filters').addEventListener('change', () => guard(searchRun));
@@ -2607,7 +2625,7 @@ function paneBind(drawer) {
 		}
 		const field = el.dataset.field;
 		if (!field) return;
-		const value = field === 'my_day' ? el.checked : ['project_id', 'priority'].includes(field) ? parseInt(el.value, 10) : el.value;
+		const value = ['my_day', 'important'].includes(field) ? el.checked : ['project_id', 'priority'].includes(field) ? parseInt(el.value, 10) : el.value;
 		if (field === 'title' && !value.trim()) return kbDrawer();
 		kbPatch({ [field]: value });
 	});

@@ -1034,6 +1034,12 @@ html.ui-biggerid .card .id { font-size: .95rem; font-weight: 700; }
 #report-dlg .report-body h1 { font-size: 1.15rem; }
 #report-dlg .report-body h2 { font-size: 1rem; margin-top: 1rem; }
 #report-dlg .report-body table { width: 100%; }
+/* Умные списки и мои задачи (kanopy #77) */
+.presets { display: flex; flex-wrap: wrap; gap: .3rem; padding: .35rem .5rem .15rem; }
+.presets button { font-size: .75rem; padding: .2rem .5rem; border-radius: 999px; border: 1px solid var(--line, #2a2a33); background: transparent; cursor: pointer; white-space: nowrap; }
+.presets button.on { background: var(--accent, #60a5fa); color: #111; border-color: transparent; }
+.card .foot .star { color: #fbbf24; }
+.card .foot .bucket { opacity: .8; font-size: .75rem; }
 /* Итоги дня: блоки, читаемые на телефоне (kanopy #78) */
 .rep-block { border: 1px solid var(--line, #2a2a33); border-radius: 10px; padding: .7rem .8rem; margin: 0 0 .8rem; }
 .rep-block h4 { margin: 0 0 .5rem; font-size: .95rem; }

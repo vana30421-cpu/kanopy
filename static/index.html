@@ -78,6 +78,14 @@
 				<a data-view="calendar" href="#/calendar/all"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Календарь</a>
 			</nav>
 			<input id="kb-filter" type="search" placeholder="Фильтр: слова, #12, @имя, /" autocomplete="off" spellcheck="false">
+			<nav id="kb-presets" class="presets" aria-label="Умные списки и мои задачи">
+				<button type="button" data-preset="@me">👤 Мои задачи</button>
+				<button type="button" data-preset="мне">📌 Назначенные мне</button>
+				<button type="button" data-preset="важно">⭐ Важно</button>
+				<button type="button" data-preset="плановые">🗓 Плановые</button>
+				<button type="button" data-preset="выполненные">✅ Выполненные</button>
+				<button type="button" data-preset="">Все</button>
+			</nav>
 			<nav id="kb-tree" aria-label="Projects"></nav>
 			<footer class="credit"><span>Разработано Fornave</span></footer>
 		</aside>
