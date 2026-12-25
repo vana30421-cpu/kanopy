@@ -28,10 +28,11 @@ SAFE_MIME = ('image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif',
 INVERSE  = {'blocking': 'blocked', 'blocked': 'blocking', 'subtask': 'parenttask', 'parenttask': 'subtask', 'related': 'related', 'duplicates': 'duplicateof', 'duplicateof': 'duplicates', 'precedes': 'follows', 'follows': 'precedes'}
 LABEL_RE = re.compile(r'^[a-z]+:[a-z0-9][a-z0-9._-]*$')
 LABEL_MAX = 64 # characters in a label name
-ADDED     = (('teams', 'webhook_format', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_by', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_agent', "TEXT NOT NULL DEFAULT ''"), ('notifications', 'comment_id', 'INTEGER'), ('tasks', 'sprint', 'TEXT'), ('tasks', 'my_day', 'INTEGER NOT NULL DEFAULT 0')) + tuple(('users', column, "TEXT NOT NULL DEFAULT ''") for column in ('status_emoji', 'status_text', 'status_until', 'location', 'website', 'socials', 'pgp_key')) # columns added after 1.8.2, put on boards made before them
+ADDED     = (('teams', 'webhook_format', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_by', "TEXT NOT NULL DEFAULT ''"), ('tasks', 'created_agent', "TEXT NOT NULL DEFAULT ''"), ('notifications', 'comment_id', 'INTEGER'), ('tasks', 'sprint', 'TEXT'), ('tasks', 'my_day', 'INTEGER NOT NULL DEFAULT 0'), ('tasks', 'kind', "TEXT NOT NULL DEFAULT 'task'")) + tuple(('users', column, "TEXT NOT NULL DEFAULT ''") for column in ('status_emoji', 'status_text', 'status_until', 'location', 'website', 'socials', 'pgp_key')) # columns added after 1.8.2, put on boards made before them
 MAX_DEPTH = 16 # project levels from the top, so a runaway path cannot make every permission check slow
 LIMITS   = {'project name': 64, 'task title': 200, 'description': 100_000, 'comment': 20_000, 'project description': 10_000, 'folder': 255, 'file name': 255} # most characters each may hold
 STATUSES = ('todo', 'doing', 'done')
+KINDS    = ('task', 'bug') # work item types kept apart, as on an Azure DevOps board
 COLORS   = ('#a78bfa', '#f472b6', '#f87171', '#fb923c', '#fbbf24', '#4ade80', '#2dd4bf', '#22d3ee', '#60a5fa', '#94a3b8')
 COLOR_RE = re.compile(r'^#[0-9a-fA-F]{6}$')
 DAYS     = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
@@ -65,6 +66,7 @@ CREATE TABLE IF NOT EXISTS tasks (
 	title       TEXT    NOT NULL,
 	description TEXT    NOT NULL DEFAULT '',
 	status      TEXT    NOT NULL DEFAULT 'todo',
+	kind        TEXT    NOT NULL DEFAULT 'task', -- task or bug (Azure DevOps work item type)
 	priority    INTEGER NOT NULL DEFAULT 0,
 	due         TEXT,
 	remind_at   TEXT,
@@ -223,6 +225,14 @@ async def apply_fields(db: sqlite3.Connection, task_id: int, data: dict, log: bo
 		await db.execute('UPDATE tasks SET repeat = ?, repeat_day = NULL WHERE id = ?', (spec, task_id))
 		if spec != row['repeat']:
 			await note('repeat', row['repeat'], spec)
+
+	if 'kind' in data:
+		kind = (data['kind'] or 'task').strip().lower() or 'task'
+		if kind not in KINDS:
+			raise ValueError('kind must be task or bug')
+		await db.execute('UPDATE tasks SET kind = ? WHERE id = ?', (kind, task_id))
+		if kind != row['kind']:
+			await note('kind', row['kind'], kind)
 
 	if 'sprint' in data:
 		sprint = (data['sprint'] or '').strip() or None
@@ -1682,7 +1692,7 @@ def summary(row: sqlite3.Row, names: dict, tags: dict, notes: dict, files: dict,
 	'''
 
 	checks = CHECK_RE.findall(row['description'])
-	data   = {key: row[key] for key in ('id', 'project_id', 'title', 'status', 'priority', 'due', 'remind_at', 'repeat', 'position', 'done_at', 'updated', 'archived', 'claimed_by', 'sprint', 'my_day')}
+	data   = {key: row[key] for key in ('id', 'project_id', 'title', 'status', 'kind', 'priority', 'due', 'remind_at', 'repeat', 'position', 'done_at', 'updated', 'archived', 'claimed_by', 'sprint', 'my_day')}
 
 	data = dict(data, project=names[row['project_id']], labels=tags.get(row['id'], []), checks=[sum(c != ' ' for c in checks), len(checks)], comments=notes.get(row['id'], 0), files=files.get(row['id'], 0), assignees=people.get(row['id'], []), created_by=row['created_by'], created_agent=row['created_agent'])
 
@@ -1790,7 +1800,7 @@ async def done_count(project_id: int = None) -> int:
 			return 0
 		return (await db.execute('SELECT COUNT(*) FROM tasks WHERE ' + ' AND '.join(where + ["archived = 0", "status = 'done'"]), params)).fetchone()[0]
 
-async def tasks(project_id: int = None, archived: bool = False, statuses: list = None, ids: list = None, labels: list = None, assignee: str = None, priority_min: int = 0, due_before: str = None, updated_since: str = None, scheduled: bool = False, brief: bool = False, done_limit: int = None, sprint: str = None, my_day: bool = False) -> list:
+async def tasks(project_id: int = None, archived: bool = False, statuses: list = None, ids: list = None, labels: list = None, assignee: str = None, priority_min: int = 0, due_before: str = None, updated_since: str = None, scheduled: bool = False, brief: bool = False, done_limit: int = None, sprint: str = None, my_day: bool = False, kind: str = None) -> list:
 	'''
 	Return card summaries for the tasks the user can see, filtered in SQL.
 
@@ -1808,6 +1818,7 @@ async def tasks(project_id: int = None, archived: bool = False, statuses: list =
 	:param done_limit: Keep every open task but only this many of the most recently finished
 	:param sprint: Only tasks in this iteration
 	:param my_day: Only tasks put in My Day
+	:param kind: Only task or only bug
 	'''
 
 	async with connect() as db:
@@ -1842,6 +1853,9 @@ async def tasks(project_id: int = None, archived: bool = False, statuses: list =
 			params.append(sprint)
 		if my_day:
 			where.append('my_day = 1')
+		if kind:
+			where.append('kind = ?')
+			params.append(kind)
 		if done_limit is not None:
 			base = ' AND '.join(where + ["status = 'done'"])
 			where.append(f"(status != 'done' OR id IN (SELECT id FROM tasks WHERE {base} ORDER BY done_at DESC, id DESC LIMIT ?))")

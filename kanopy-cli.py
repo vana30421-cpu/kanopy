@@ -106,6 +106,8 @@ def cmd_list(args):
 		q['sprint'] = arg(args, '--sprint')
 	if has(args, '--my-day'):
 		q['my_day'] = '1'
+	if has(args, '--kind'):
+		q['kind'] = arg(args, '--kind')
 	path = '/api/tasks' + ('?' + urllib.parse.urlencode(q) if q else '')
 	tasks = req('GET', path).get('tasks', [])
 	max_id = max([t['id'] for t in tasks] or [0])
@@ -126,7 +128,7 @@ def cmd_add(args):
 	if has(args, '--priority'):
 		p = arg(args, '--priority')
 		body['priority'] = PRIO.index(p) if p in PRIO else int(p)
-	for k in ('due', 'description', 'labels', 'remind_at', 'sprint'):
+	for k in ('due', 'description', 'labels', 'remind_at', 'sprint', 'kind'):
 		if has(args, '--' + k):
 			body[k] = arg(args, '--' + k)
 	if has(args, '--my-day'):
@@ -200,7 +202,7 @@ CMDS = {'login': cmd_login, 'projects': cmd_projects, 'list': cmd_list, 'add': c
 
 def main():
 	if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help', 'help'):
-		print('kanopy-cli: команды\n  login <url> <логин> <пароль>\n  projects\n  list [--status todo|doing|done] [--sprint NAME] [--my-day]\n  add "Название" [--project X] [--priority 0-5] [--due YYYY-MM-DDTHH:MM] [--description "..."] [--sprint NAME] [--my-day] [--assignee USER]\n  show <id>\n  move <id> <todo|doing|done>\n  done <id>\n  rm <id>\n  comment <id> "текст"\n  search "слово"\n  export [file.json]')
+		print('kanopy-cli: команды\n  login <url> <логин> <пароль>\n  projects\n  list [--status todo|doing|done] [--sprint NAME] [--my-day] [--kind task|bug]\n  add "Название" [--project X] [--priority 0-5] [--due YYYY-MM-DDTHH:MM] [--description "..."] [--sprint NAME] [--my-day] [--assignee USER] [--kind task|bug]\n  show <id>\n  move <id> <todo|doing|done>\n  done <id>\n  rm <id>\n  comment <id> "текст"\n  search "слово"\n  export [file.json]')
 		return
 	cmd = sys.argv[1]
 	if cmd not in CMDS:

@@ -83,6 +83,7 @@ TOOLS  = [ # (name, description, properties, required, annotations)
 		'assign'        : {**LIST, 'description': 'usernames'},
 		'unassign'      : {**LIST, 'description': 'usernames'},
 		'priority'      : {**INT, 'description': '1-5, 0 clears'},
+		'kind'          : {**STR, 'description': 'task or bug, as on an Azure DevOps board'},
 		'sprint'        : {**STR, 'description': 'iteration a task is planned for, e.g. "Sprint 1"; "" clears'},
 		'my_day'        : {**BOOL, 'description': 'true puts the task in My Day, false takes it out'},
 		'due'           : {**STR, 'description': 'YYYY-MM-DD, "" clears'},
@@ -770,7 +771,7 @@ async def save_task(args: dict, agent: str) -> str:
 				out.append(f'#{task_id} error: {exc}')
 		return '\n'.join(out)
 
-	fields = {key: args[key] for key in ('title', 'description', 'priority', 'due', 'remind_at', 'repeat', 'status', 'sprint', 'my_day') if key in args}
+	fields = {key: args[key] for key in ('title', 'description', 'priority', 'due', 'remind_at', 'repeat', 'status', 'sprint', 'my_day', 'kind') if key in args}
 
 	new_path = None
 	if args.get('project'):
