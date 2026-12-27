@@ -263,7 +263,11 @@ async function kbLoad() {
 	KB.users    = u.users;
 	KB.teams    = tm.teams;
 	KB.people   = { project: KB.project, names: pp.people };
-	api('GET', '/api/cycles').then((r) => { KB.cycles = r.cycles || []; }).catch(() => {});
+	api('GET', '/api/cycles').then((r) => {
+		KB.cycles = r.cycles || [];
+		const dl = document.getElementById('cycle-list');
+		if (dl && KB.task) dl.innerHTML = (KB.cycles || []).filter((c) => c.project_id === KB.task.project_id).map((c) => `<option value="${esc(c.name)}">`).join('');
+	}).catch(() => {});
 	snapSave();
 	applyOutbox();
 	meRender();
