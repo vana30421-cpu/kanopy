@@ -275,6 +275,39 @@ async def notifications_read(user: dict, ids: list = None):
 			await db.execute('UPDATE notifications SET read = 1 WHERE user_id = ?', (user['id'],))
 
 
+async def notifications_unread(user: dict, ids: list):
+	'''
+	Mark notifications unread again, so they come back to the top of the Inbox.
+
+	:param user: User dict
+	:param ids: Notification ids
+	'''
+
+	if not ids:
+		return
+
+	async with kanban.connect() as db:
+		await db.executemany('UPDATE notifications SET read = 0 WHERE id = ? AND user_id = ?', [(int(i), user['id']) for i in ids])
+
+
+async def notifications_snooze(user: dict, ids: list, until: str = None):
+	'''
+	Hide notifications until a moment, or bring them back when until is empty.
+
+	:param user: User dict
+	:param ids: Notification ids
+	:param until: Local datetime from the browser (YYYY-MM-DDTHH:MM), empty to unsnooze
+	'''
+
+	if not ids:
+		return
+
+	until = (until or '').strip()
+
+	async with kanban.connect() as db:
+		await db.executemany('UPDATE notifications SET snooze_until = ? WHERE id = ? AND user_id = ?', [(until or None, int(i), user['id']) for i in ids])
+
+
 def password_hash(password: str) -> str:
 	'''
 	Hash a password with scrypt.

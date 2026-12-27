@@ -1070,3 +1070,14 @@ button.icon.on, .icon-link.on { color: #f5c451; }
 .fav-row:hover { background: rgba(127,127,127,.14); }
 .fav-row > a { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fav-row > button { flex: none; }
+
+/* Inbox: вкладки, отложенные, отметки */
+.inbox-tabs { display: flex; gap: .3rem; flex-wrap: wrap; margin: .2rem 0 .8rem; }
+.inbox-tab { background: none; border: 1px solid rgba(127,127,127,.3); border-radius: 999px; padding: .18rem .7rem; font-size: .82rem; cursor: pointer; color: inherit; }
+.inbox-tab.active { background: rgba(127,127,127,.22); border-color: transparent; }
+.inbox-tab b { font-weight: 600; opacity: .8; }
+.note { display: flex; align-items: center; gap: .5rem; }
+.note .note-body { flex: 1; }
+.note-ops { display: flex; gap: .35rem; opacity: 0; transition: opacity .15s; }
+.note:hover .note-ops, .note:focus-within .note-ops { opacity: 1; }
+@media (hover: none) { .note-ops { opacity: 1; } }

@@ -514,6 +514,26 @@ async def api_notifications_read() -> dict:
 	return await accounts.notifications(g.user)
 
 
+@app.post('/api/notifications/unread')
+async def api_notifications_unread() -> dict:
+	'''Mark notifications unread again (ids required).'''
+
+	await accounts.notifications_unread(g.user, (await json_body()).get('ids') or [])
+
+	return await accounts.notifications(g.user)
+
+
+@app.post('/api/notifications/snooze')
+async def api_notifications_snooze() -> dict:
+	'''Hide notifications until a moment (until empty brings them back).'''
+
+	body = await json_body()
+
+	await accounts.notifications_snooze(g.user, body.get('ids') or [], body.get('until'))
+
+	return await accounts.notifications(g.user)
+
+
 @app.get('/api/projects/<int:project_id>/shares')
 async def api_shares(project_id: int) -> dict:
 	'''List who a project is shared with.'''

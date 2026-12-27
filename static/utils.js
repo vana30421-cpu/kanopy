@@ -1506,6 +1506,12 @@ function accountBind() {
 	$('#activity').addEventListener('click', (e) => { const btn = e.target.closest('#activity-more'); if (btn && !btn.disabled) { btn.disabled = true; guard(() => activityLoad(true)).finally(() => btn.disabled = false); } });
 	$('#inbox').addEventListener('click', (e) => {
 		if (e.target.closest('#inbox-read')) return guard(async () => { inboxRender(await api('POST', '/api/notifications/read', {})); KB.me.unread = 0; meRender(); });
+		const tabBtn = e.target.closest('[data-inbox-tab]');
+		if (tabBtn) return guard(async () => { KB.inboxTab = tabBtn.dataset.inboxTab; inboxRender(await api('GET', '/api/notifications')); });
+		const sn = e.target.closest('[data-snooze]');
+		if (sn) { e.preventDefault(); return guard(() => inboxSnooze(+sn.dataset.snoozeId, sn.dataset.snooze)); }
+		const mk = e.target.closest('[data-mark]');
+		if (mk) { e.preventDefault(); return guard(() => inboxMark(+mk.dataset.markId, mk.dataset.mark === '1')); }
 		const row = e.target.closest('.note[data-id]');
 		if (row && row.classList.contains('unread')) api('POST', '/api/notifications/read', { ids: [+row.dataset.id] }).then((n) => { KB.me.unread = n.unread; meRender(); });
 	});
@@ -1753,18 +1759,50 @@ async function inboxLoad() {
 	inboxRender(await api('GET', '/api/notifications'));
 }
 
+function inboxGroups(data) {
+	const now = new Date().toISOString();
+	const live = data.notifications.filter((n) => !n.snooze_until || n.snooze_until <= now);
+	const snoozed = data.notifications.filter((n) => n.snooze_until && n.snooze_until > now);
+	return { attention: live.filter((n) => !n.read), other: live.filter((n) => n.read), snoozed };
+}
+
 function inboxRender(data) {
 	KB.me.unread = data.unread;
 	meRender();
 	const icon = { mention: '@', assign: '→', activity: '•' };
+	const g = inboxGroups(data);
+	if (!['attention', 'other', 'snoozed'].includes(KB.inboxTab)) KB.inboxTab = g.attention.length ? 'attention' : 'other';
+	const tab = (key, label, count) => `<button type="button" class="inbox-tab${KB.inboxTab === key ? ' active' : ''}" data-inbox-tab="${key}">${label}${count ? ` <b>${count}</b>` : ''}</button>`;
+	const list = g[KB.inboxTab];
+	const row = (n) => `<div class="note${n.read ? '' : ' unread'}" data-id="${n.id}">
+			<span class="note-kind k-${n.kind}">${icon[n.kind] || '•'}</span>
+			<a class="note-body" href="${n.task_id ? `#/task/${n.task_id}${n.comment_id ? `/c/${n.comment_id}` : ''}` : '#/inbox'}"><span class="note-text">${esc(n.text)}</span>${n.title ? `<span class="dim note-title">${esc(n.title)}</span>` : ''}</a>
+			<span class="dim note-time">${n.snooze_until && n.snooze_until > new Date().toISOString() ? 'до ' + new Date(n.snooze_until).toLocaleString() : new Date(n.created).toLocaleString()}</span>
+			<span class="note-ops">
+				${KB.inboxTab === 'snoozed'
+					? `<button type="button" class="link-btn" data-snooze="" data-snooze-id="${n.id}">Вернуть</button>`
+					: `<button type="button" class="link-btn" data-snooze="1h" data-snooze-id="${n.id}">+1 ч</button><button type="button" class="link-btn" data-snooze="tomorrow" data-snooze-id="${n.id}">Завтра</button>`}
+				<button type="button" class="link-btn" data-mark="${n.read ? 0 : 1}" data-mark-id="${n.id}">${n.read ? 'Непрочитано' : 'Прочитано'}</button>
+			</span>
+		</div>`;
+	const empty = { attention: 'Нет непрочитанных. Всё разобрано.', other: 'Здесь прочитанные уведомления.', snoozed: 'Отложенных нет.' }[KB.inboxTab];
 	$('#inbox').innerHTML = `<div class="inbox-wrap">
 		<header class="inbox-head"><h2>Inbox</h2><span class="dim">${data.unread} unread</span><span class="spacer"></span>${data.unread ? '<button id="inbox-read">Прочитать всё</button>' : ''}</header>
-		${data.notifications.map((n) => `<a class="note${n.read ? '' : ' unread'}" data-id="${n.id}" href="${n.task_id ? `#/task/${n.task_id}${n.comment_id ? `/c/${n.comment_id}` : ''}` : '#/inbox'}">
-			<span class="note-kind k-${n.kind}">${icon[n.kind] || '•'}</span>
-			<span class="note-body"><span class="note-text">${esc(n.text)}</span>${n.title ? `<span class="dim note-title">${esc(n.title)}</span>` : ''}</span>
-			<span class="dim note-time">${new Date(n.created).toLocaleString()}</span>
-		</a>`).join('') || '<p class="dim">Пока пусто. Здесь появятся упоминания, назначения и события по твоим задачам.</p>'}
+		<nav class="inbox-tabs">${tab('attention', 'Требуют внимания', g.attention.length)}${tab('other', 'Остальные', g.other.length)}${tab('snoozed', 'Отложенные', g.snoozed.length)}</nav>
+		${list.map(row).join('') || `<p class="dim">${empty}</p>`}
 	</div>`;
+}
+
+async function inboxSnooze(id, when) {
+	let until = '';
+	if (when === '1h') until = new Date(Date.now() + 3600e3).toISOString();
+	if (when === 'tomorrow') { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); until = d.toISOString(); }
+	inboxRender(await api('POST', '/api/notifications/snooze', { ids: [id], until }));
+}
+
+async function inboxMark(id, read) {
+	const data = await api('POST', read ? '/api/notifications/read' : '/api/notifications/unread', { ids: [id] });
+	inboxRender(data);
 }
 
 function meRender() {
