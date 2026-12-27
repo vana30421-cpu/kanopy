@@ -3156,6 +3156,14 @@ function reportHtml(r) {
 		${list(today, 'Сегодня задач нет.')}
 	</section>
 	<section class="rep-block">
+		<h4>Срок сегодня <span class="dim">${(r.due_today || []).length}</span></h4>
+		${list(r.due_today || [], 'На сегодня сроков нет.')}
+	</section>
+	<section class="rep-block">
+		<h4>Просрочено <span class="dim">${(r.overdue || []).length}</span></h4>
+		${list(r.overdue || [], 'Просроченных задач нет.')}
+	</section>
+	<section class="rep-block">
 		<h4>Задачи вчера <span class="dim">${r.prev_day_ru || ''}</span></h4>
 		${list(r.done_yesterday || [], 'Вчера закрытых задач нет.')}
 	</section>
