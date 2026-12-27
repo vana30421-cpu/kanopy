@@ -943,6 +943,22 @@ async def api_labels() -> dict:
 	return {'labels': await kanban.labels()}
 
 
+@app.get('/api/favorites')
+async def api_favorites() -> dict:
+	'''Return the signed-in user's favorites: tasks and projects with titles.'''
+
+	return {'favorites': await kanban.favorites()}
+
+
+@app.post('/api/favorites/toggle')
+async def api_favorite_toggle() -> dict:
+	'''Add or remove a task or project in the signed-in user's favorites.'''
+
+	body = await json_body()
+
+	return await kanban.favorite_toggle(str(body.get('kind') or ''), int(body.get('id') or 0))
+
+
 @app.post('/api/tasks/<int:task_id>/links')
 async def api_link_add(task_id: int) -> dict:
 	'''Link a task to another task.'''

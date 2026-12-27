@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS trash          (id INTEGER PRIMARY KEY, task_id INTEG
 CREATE TABLE IF NOT EXISTS passkeys       (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, credential_id TEXT NOT NULL UNIQUE, public_key BLOB NOT NULL, sign_count INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, used TEXT);
 CREATE TABLE IF NOT EXISTS recovery_codes (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, code TEXT NOT NULL, used TEXT);
 CREATE TABLE IF NOT EXISTS identities     (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, provider TEXT NOT NULL, subject TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', created TEXT NOT NULL, UNIQUE (provider, subject), UNIQUE (user_id, provider)); -- GitHub or Google accounts that sign in as a user
+CREATE TABLE IF NOT EXISTS favorites      (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, obj_id INTEGER NOT NULL, created TEXT NOT NULL, PRIMARY KEY (user_id, kind, obj_id)); -- личное избранное: kind = task или project
 CREATE INDEX IF NOT EXISTS task_events_task ON task_events (task_id, id);
 CREATE INDEX IF NOT EXISTS tasks_project ON tasks (project_id);
 CREATE INDEX IF NOT EXISTS comments_task ON comments (task_id);
@@ -114,6 +115,7 @@ CREATE INDEX IF NOT EXISTS links_other ON links (other_id);
 CREATE INDEX IF NOT EXISTS task_assignees_user ON task_assignees (user_id);
 CREATE INDEX IF NOT EXISTS notifications_user ON notifications (user_id, id);
 CREATE INDEX IF NOT EXISTS tasks_open ON tasks (archived, status, project_id);
+CREATE INDEX IF NOT EXISTS favorites_user ON favorites (user_id, kind);
 '''
 
 
@@ -794,6 +796,52 @@ async def labels() -> list:
 					out[label_id]['count'] = count
 
 	return list(out.values())
+
+
+async def favorites() -> list:
+	'''Return the signed-in user's favorites, each with a title: tasks with status and project, projects with their name.'''
+
+	async with connect() as db:
+		rows = await db.execute('SELECT kind, obj_id FROM favorites WHERE user_id IS ? ORDER BY created DESC', (me(),))
+		out = []
+		for row in rows:
+			kind, obj_id = row['kind'], row['obj_id']
+			item = {'kind': kind, 'id': obj_id, 'title': '', 'status': '', 'project': ''}
+			if kind == 'task':
+				task = await db.execute('SELECT t.title AS task_title, t.status, p.title AS project_title FROM tasks t LEFT JOIN projects p ON p.id = t.project_id WHERE t.id IS ?', (obj_id,))
+				task = task.fetchone()
+				if not task:
+					continue
+				item['title'], item['status'], item['project'] = task['task_title'], task['status'], task['project_title'] or ''
+			elif kind == 'project':
+				project = await db.execute('SELECT title FROM projects WHERE id IS ?', (obj_id,))
+				project = project.fetchone()
+				if not project:
+					continue
+				item['title'] = project['title']
+			else:
+				continue
+			out.append(item)
+
+	return out
+
+
+async def favorite_toggle(kind: str, obj_id: int) -> dict:
+	'''Add a task or project to the signed-in user's favorites, or remove it if it is already there.'''
+
+	if kind not in ('task', 'project'):
+		raise ValueError('kind must be task or project')
+
+	async with connect() as db:
+		table = 'tasks' if kind == 'task' else 'projects'
+		if not (await db.execute(f'SELECT id FROM {table} WHERE id IS ?', (obj_id,))).fetchone():
+			raise ValueError(f'{kind} not found')
+		gone = await db.execute('DELETE FROM favorites WHERE user_id IS ? AND kind IS ? AND obj_id IS ?', (me(), kind, obj_id))
+		if gone.rowcount:
+			return {'favorite': False, 'kind': kind, 'id': obj_id}
+		await db.execute('INSERT INTO favorites (user_id, kind, obj_id, created) VALUES (?, ?, ?, ?)', (me(), kind, obj_id, now()))
+
+	return {'favorite': True, 'kind': kind, 'id': obj_id}
 
 
 async def link_add(task_id: int, kind: str, other_id: int) -> dict:

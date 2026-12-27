@@ -2153,6 +2153,7 @@ function kbDrawer() {
 				<span class="spacer"></span>
 				${at >= 0 ? `<span class="dim pos">${at + 1} / ${column.length} в «${STATUS[t.status]}»</span>` : ''}
 				${step(-1, SVG.prev, 'Previous')}${step(1, SVG.next, 'Next')}
+				<button class="icon${favHas('task', t.id) ? ' on' : ''}" data-act="fav" title="${favHas('task', t.id) ? 'Убрать из избранного' : 'В избранное'}" aria-label="Избранное">★</button>
 				<button class="icon" data-act="panel" title="Open in the side panel" aria-label="Open in the side panel">${SVG.panel}</button>
 				<button class="icon" data-act="move" title="Скопировать или перенести в другой проект" aria-label="Скопировать или перенести в другой проект">${SVG.move}</button>
 				<button class="icon danger" data-act="delete" title="Удалить задачу" aria-label="Удалить задачу">${SVG.trash}</button>
@@ -2168,6 +2169,7 @@ function kbDrawer() {
 		<header>
 			<span class="id">#${t.id}</span>
 			<span class="spacer"></span>
+			<button class="icon${favHas('task', t.id) ? ' on' : ''}" data-act="fav" title="${favHas('task', t.id) ? 'Убрать из избранного' : 'В избранное'}" aria-label="Избранное">★</button>
 			<button class="icon" data-act="expand" title="Open as a full page" aria-label="Open as a full page">${SVG.expand}</button>
 			<button class="icon" data-act="move" title="Скопировать или перенести в другой проект" aria-label="Скопировать или перенести в другой проект">${SVG.move}</button>
 			<button class="icon danger" data-act="delete" title="Удалить задачу" aria-label="Удалить задачу">${SVG.trash}</button>
@@ -2228,8 +2230,43 @@ async function kbPatch(fields) {
 	});
 }
 
+/* ---------- избранное ---------- */
+
+let FAV = new Set(); // 'task:12', 'project:3'
+
+function favHas(kind, id) { return FAV.has(kind + ':' + id); }
+
+async function favLoad() {
+	try {
+		const r = await api('GET', '/api/favorites');
+		FAV = new Set((r.favorites || []).map((f) => f.kind + ':' + f.id));
+		return r.favorites || [];
+	} catch (e) { return []; }
+}
+
+async function favToggle(kind, id) {
+	try {
+		const r = await api('POST', '/api/favorites/toggle', { kind, id });
+		if (r.favorite) FAV.add(kind + ':' + id); else FAV.delete(kind + ':' + id);
+		toast(r.favorite ? 'Добавлено в избранное' : 'Убрано из избранного');
+		if (KB.view === 'task' || !document.getElementById('drawer').hidden) kbDrawer();
+	} catch (e) { toast('Не получилось сохранить избранное', true); }
+}
+
+async function favRender() {
+	const list = document.getElementById('fav-list'), empty = document.getElementById('fav-empty');
+	if (!list) return;
+	const items = await favLoad();
+	list.innerHTML = items.map((f) => `<div class="fav-row">
+		<a href="${f.kind === 'task' ? '#/task/' + f.id : '#/board/' + f.id}">${f.kind === 'task' ? '#' + f.id + ' ' : '📁 '}${esc(f.title)}</a>${f.project ? ` <span class="dim small">${esc(f.project)}</span>` : ''}
+		<button type="button" class="link-btn" data-fav-remove="${f.kind}:${f.id}" title="Убрать из избранного">×</button>
+	</div>`).join('');
+	if (empty) empty.hidden = items.length > 0;
+}
+
 async function kbAction(act, el) {
 	const t = KB.task;
+	if (act === 'fav') return favToggle('task', t.id);
 	if (act === 'close') return location.hash = kbBase();
 	if (act === 'expand') return location.hash = `#/task/${t.id}`;
 	if (act === 'panel') return location.hash = `#/board/${KB.project ?? 'all'}/${t.id}`;
@@ -2780,6 +2817,20 @@ function uiInit() {
 	const dlg = document.getElementById('help-dlg');
 	if (dlg) dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 	if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+	const fbtn = document.getElementById('nav-fav'), fdlg = document.getElementById('fav-dlg');
+	if (fbtn && fdlg) fbtn.addEventListener('click', () => { favRender(); fdlg.showModal(); });
+	if (fdlg) {
+		fdlg.addEventListener('click', async (e) => {
+			const x = e.target.closest('[data-fav-remove]');
+			if (!x) return;
+			const [kind, id] = x.dataset.favRemove.split(':');
+			await favToggle(kind, +id);
+			favRender();
+		});
+	}
+	const kfav = document.getElementById('kb-fav');
+	if (kfav) kfav.addEventListener('click', () => KB.project != null && favToggle('project', KB.project));
+	favLoad();
 	const mbtn = document.getElementById('nav-money'), mdlg = document.getElementById('money-dlg');
 	if (mbtn && mdlg) mbtn.addEventListener('click', () => { moneyRender(); mdlg.showModal(); });
 	if (mdlg) {
