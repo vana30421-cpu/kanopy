@@ -963,6 +963,29 @@ async def api_labels() -> dict:
 	return {'labels': await kanban.labels()}
 
 
+@app.get('/api/views')
+async def api_views() -> dict:
+	'''Return the signed-in user's saved board views.'''
+
+	return {'views': await kanban.views()}
+
+
+@app.post('/api/views')
+async def api_view_save() -> dict:
+	'''Save the current board filter under a name.'''
+
+	body = await json_body()
+
+	return await kanban.view_save(body.get('name'), body.get('query'))
+
+
+@app.delete('/api/views/<int:view_id>')
+async def api_view_delete(view_id: int) -> dict:
+	'''Delete a saved view.'''
+
+	return await kanban.view_delete(view_id)
+
+
 @app.get('/api/favorites')
 async def api_favorites() -> dict:
 	'''Return the signed-in user's favorites: tasks and projects with titles.'''

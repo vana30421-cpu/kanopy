@@ -1759,6 +1759,23 @@ async function inboxLoad() {
 	inboxRender(await api('GET', '/api/notifications'));
 }
 
+async function viewsRender() {
+	const box = document.getElementById('kb-views');
+	if (!box) return;
+	const views = await api('GET', '/api/views').then((r) => r.views || []).catch(() => []);
+	box.innerHTML = `<button type="button" id="view-save" title="Сохранить текущий фильтр">＋ Сохранить вид</button>`
+		+ views.map((v) => `<span class="view-row"><button type="button" data-view="${esc(v.query)}" title="${esc(v.query || 'без фильтра')}">${esc(v.name)}</button><button type="button" class="view-del" data-view-del="${v.id}" title="Удалить вид">×</button></span>`).join('');
+	const save = box.querySelector('#view-save');
+	if (save) save.onclick = async () => {
+		const query = document.getElementById('kb-filter').value.trim();
+		const name = prompt('Название вида', query || 'Новый вид');
+		if (!name) return;
+		await api('POST', '/api/views', { name, query });
+		toast('Вид сохранён');
+		viewsRender();
+	};
+}
+
 function inboxGroups(data) {
 	const now = new Date().toISOString();
 	const live = data.notifications.filter((n) => !n.snooze_until || n.snooze_until <= now);
@@ -2471,6 +2488,15 @@ async function kbRoute(hash) {
 
 function kbBind() {
 	$('#kb-filter').addEventListener('input', () => { kbTree(); kbRender(); });
+	$('#kb-views')?.addEventListener('click', async (e) => {
+		const del = e.target.closest('[data-view-del]');
+		if (del) { e.preventDefault(); await api('DELETE', `/api/views/${del.dataset.viewDel}`); return viewsRender(); }
+		const btn = e.target.closest('[data-view]');
+		if (!btn) return;
+		$('#kb-filter').value = btn.dataset.view;
+		kbTree(); kbRender();
+	});
+	viewsRender();
 	$('#kb-presets')?.addEventListener('click', (e) => {
 		const btn = e.target.closest('[data-preset]');
 		if (!btn) return;

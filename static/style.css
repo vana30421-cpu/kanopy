@@ -1081,3 +1081,9 @@ button.icon.on, .icon-link.on { color: #f5c451; }
 .note-ops { display: flex; gap: .35rem; opacity: 0; transition: opacity .15s; }
 .note:hover .note-ops, .note:focus-within .note-ops { opacity: 1; }
 @media (hover: none) { .note-ops { opacity: 1; } }
+
+/* Сохранённые виды */
+.views-saved { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }
+.view-row { display: inline-flex; align-items: center; gap: .1rem; }
+.view-row .view-del { background: none; border: 0; color: inherit; opacity: .5; cursor: pointer; font-size: .8rem; padding: 0 .15rem; }
+.view-row .view-del:hover { opacity: 1; }

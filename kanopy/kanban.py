@@ -116,6 +116,7 @@ CREATE INDEX IF NOT EXISTS task_assignees_user ON task_assignees (user_id);
 CREATE INDEX IF NOT EXISTS notifications_user ON notifications (user_id, id);
 CREATE INDEX IF NOT EXISTS tasks_open ON tasks (archived, status, project_id);
 CREATE INDEX IF NOT EXISTS favorites_user ON favorites (user_id, kind);
+CREATE TABLE IF NOT EXISTS views          (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, query TEXT NOT NULL, created TEXT NOT NULL); -- сохранённые представления: фильтр доски под своим именем
 '''
 
 
@@ -796,6 +797,43 @@ async def labels() -> list:
 					out[label_id]['count'] = count
 
 	return list(out.values())
+
+
+async def views() -> list:
+	'''Return the signed-in user's saved board views, newest first.'''
+
+	async with connect() as db:
+		rows = await db.execute('SELECT id, name, query, created FROM views WHERE user_id IS ? ORDER BY id DESC', (me(),))
+
+	return [dict(row) for row in rows]
+
+
+async def view_save(name: str, query: str) -> dict:
+	'''Save the current board filter under a name; saving the same name again replaces it.'''
+
+	name, query = (name or '').strip(), (query or '').strip()
+
+	if not name:
+		raise ValueError('name is required')
+
+	async with connect() as db:
+		old = (await db.execute('SELECT id FROM views WHERE user_id IS ? AND name IS ?', (me(), name))).fetchone()
+		if old:
+			await db.execute('UPDATE views SET query = ?, created = ? WHERE id IS ?', (query, now(), old['id']))
+		else:
+			await db.execute('INSERT INTO views (user_id, name, query, created) VALUES (?, ?, ?, ?)', (me(), name, query, now()))
+		row = await db.execute('SELECT id, name, query FROM views WHERE user_id IS ? AND name IS ?', (me(), name))
+
+	return dict(row.fetchone())
+
+
+async def view_delete(view_id: int) -> dict:
+	'''Delete one of the signed-in user's saved views.'''
+
+	async with connect() as db:
+		await db.execute('DELETE FROM views WHERE id IS ? AND user_id IS ?', (view_id, me()))
+
+	return {'deleted': view_id}
 
 
 async def favorites() -> list:
