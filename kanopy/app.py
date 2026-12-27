@@ -963,6 +963,31 @@ async def api_labels() -> dict:
 	return {'labels': await kanban.labels()}
 
 
+@app.get('/api/cycles')
+async def api_cycles() -> dict:
+	'''Return cycles with task counts, for one project when ?project= is given.'''
+
+	project = request.args.get('project')
+
+	return {'cycles': await kanban.cycles(int(project) if project else None)}
+
+
+@app.post('/api/cycles')
+async def api_cycle_save() -> dict:
+	'''Create or update a cycle.'''
+
+	body = await json_body()
+
+	return await kanban.cycle_save(int(body.get('project_id') or 0), body.get('name'), body.get('starts'), body.get('ends'))
+
+
+@app.delete('/api/cycles/<int:cycle_id>')
+async def api_cycle_delete(cycle_id: int) -> dict:
+	'''Delete a cycle.'''
+
+	return await kanban.cycle_delete(cycle_id)
+
+
 @app.get('/api/views')
 async def api_views() -> dict:
 	'''Return the signed-in user's saved board views.'''

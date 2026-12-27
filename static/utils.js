@@ -263,6 +263,7 @@ async function kbLoad() {
 	KB.users    = u.users;
 	KB.teams    = tm.teams;
 	KB.people   = { project: KB.project, names: pp.people };
+	api('GET', '/api/cycles').then((r) => { KB.cycles = r.cycles || []; }).catch(() => {});
 	snapSave();
 	applyOutbox();
 	meRender();
@@ -2138,6 +2139,7 @@ function kbDrawer() {
 				<label>Напоминание<input type="datetime-local" data-field="remind_at" value="${esc((t.remind_at || '').slice(0, 16))}"></label>
 				<label class="myday" title="Задача в моём дне на сегодня"><input type="checkbox" data-field="my_day"${t.my_day ? ' checked' : ''}> Мой день</label>
 				<label class="myday" title="Важная задача"><input type="checkbox" data-field="important"${t.important ? ' checked' : ''}> ⭐ Важно</label>
+				<label title="Цикл (спринт) проекта">Цикл<input data-field="sprint" list="cycle-list" value="${esc(t.sprint || '')}" placeholder="нет" spellcheck="false"><datalist id="cycle-list">${(KB.cycles || []).filter((c) => c.project_id === t.project_id).map((c) => `<option value="${esc(c.name)}">`).join('')}</datalist></label>
 				<label title="Бакет (колонка внутри проекта, как в Planner)">Бакет<input data-field="bucket" value="${esc(t.bucket || '')}" placeholder="например: В работе" spellcheck="false"></label>
 				<label title="Дата начала">Начало<input type="datetime-local" data-field="starts" value="${esc((t.starts || '').slice(0, 16))}"></label>
 				<label title="daily, weekly, monthly, yearly, every 3 days, weekdays, mon wed fri; marking it done makes the next one">Повтор<input data-field="repeat" list="repeat-list" placeholder="нет" value="${esc(t.repeat || '')}" spellcheck="false"><datalist id="repeat-list">${['daily', 'weekdays', 'weekly', 'every 2 weeks', 'monthly', 'yearly'].map((r) => `<option value="${r}">`).join('')}</datalist></label>

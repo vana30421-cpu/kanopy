@@ -117,6 +117,7 @@ CREATE INDEX IF NOT EXISTS notifications_user ON notifications (user_id, id);
 CREATE INDEX IF NOT EXISTS tasks_open ON tasks (archived, status, project_id);
 CREATE INDEX IF NOT EXISTS favorites_user ON favorites (user_id, kind);
 CREATE TABLE IF NOT EXISTS views          (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, query TEXT NOT NULL, created TEXT NOT NULL); -- сохранённые представления: фильтр доски под своим именем
+CREATE TABLE IF NOT EXISTS cycles         (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, name TEXT NOT NULL, starts TEXT, ends TEXT, created TEXT NOT NULL, UNIQUE (project_id, name)); -- циклы (спринты) проекта, как в Linear
 '''
 
 
@@ -797,6 +798,57 @@ async def labels() -> list:
 					out[label_id]['count'] = count
 
 	return list(out.values())
+
+
+async def cycles(project_id: int = None) -> list:
+	'''Return cycles with how many tasks each one holds and how many are done.'''
+
+	async with connect() as db:
+		where, params = ('', ()) if project_id is None else (' WHERE c.project_id IS ?', (project_id,))
+		rows = await db.execute('SELECT c.id, c.project_id, c.name, c.starts, c.ends, p.title AS project FROM cycles c LEFT JOIN projects p ON p.id = c.project_id' + where + ' ORDER BY c.ends IS NULL, c.ends, c.id', params)
+		out = []
+		for row in rows:
+			counts = await db.execute('SELECT COUNT(*) AS total, SUM(CASE WHEN status = \'done\' THEN 1 ELSE 0 END) AS done FROM tasks WHERE project_id IS ? AND sprint IS ? AND archived = 0', (row['project_id'], row['name']))
+			counts = counts.fetchone()
+			item = dict(row)
+			item['total'] = counts['total'] or 0
+			item['done'] = counts['done'] or 0
+			out.append(item)
+
+	return out
+
+
+async def cycle_save(project_id: int, name: str, starts: str = None, ends: str = None) -> dict:
+	'''Create a cycle for a project, or update the dates of the one with that name.'''
+
+	name = (name or '').strip()
+
+	if not project_id or not name:
+		raise ValueError('project_id and name are required')
+
+	async with connect() as db:
+		if not (await db.execute('SELECT id FROM projects WHERE id IS ?', (project_id,))).fetchone():
+			raise ValueError('project not found')
+		old = (await db.execute('SELECT id FROM cycles WHERE project_id IS ? AND name IS ?', (project_id, name))).fetchone()
+		if old:
+			await db.execute('UPDATE cycles SET starts = ?, ends = ? WHERE id IS ?', (starts or None, ends or None, old['id']))
+		else:
+			await db.execute('INSERT INTO cycles (project_id, name, starts, ends, created) VALUES (?, ?, ?, ?, ?)', (project_id, name, starts or None, ends or None, now()))
+		row = await db.execute('SELECT id, project_id, name, starts, ends FROM cycles WHERE project_id IS ? AND name IS ?', (project_id, name))
+
+	return dict(row.fetchone())
+
+
+async def cycle_delete(cycle_id: int) -> dict:
+	'''Delete a cycle; its tasks stay and simply lose the cycle name.'''
+
+	async with connect() as db:
+		row = (await db.execute('SELECT project_id, name FROM cycles WHERE id IS ?', (cycle_id,))).fetchone()
+		if row:
+			await db.execute('UPDATE tasks SET sprint = NULL WHERE project_id IS ? AND sprint IS ?', (row['project_id'], row['name']))
+			await db.execute('DELETE FROM cycles WHERE id IS ?', (cycle_id,))
+
+	return {'deleted': cycle_id}
 
 
 async def views() -> list:
