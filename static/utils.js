@@ -400,7 +400,7 @@ function kbCard(t) {
 		t.status === 'doing' && t.claimed_by ? `<span class="claim" title="Being worked on by ${esc(t.claimed_by)}">${esc(t.claimed_by.split(' #')[0])}</span>` : ''
 	].join('');
 	return `<div class="card${t.id === KB.task?.id ? ' active' : ''}${KB.picked.has(t.id) ? ' picked' : ''}" data-id="${t.id}">
-		<div class="meta"><span class="id">#${t.id}</span>${proj}${t.priority ? `<span class="prio p${t.priority}">${PRIO[t.priority]}</span>` : ''}<a class="open-new" href="#/task/${t.id}" target="_blank" rel="noopener" draggable="false" title="Open in a new tab" aria-label="Open #${t.id} in a new tab">${SVG.expand}</a></div>
+		<div class="meta"><span class="id">#${t.id}</span>${proj}${t.priority ? `<span class="prio p${t.priority}">${PRIO[t.priority]}</span>` : ''}<button type="button" class="card-fav${favHas('task', t.id) ? ' on' : ''}" data-card-fav="${t.id}" title="${favHas('task', t.id) ? 'Убрать из избранного' : 'В избранное'}" aria-label="Избранное">★</button><a class="open-new" href="#/task/${t.id}" target="_blank" rel="noopener" draggable="false" title="Open in a new tab" aria-label="Open #${t.id} in a new tab">${SVG.expand}</a></div>
 		<div class="title">${esc(t.title)}</div>
 		${foot ? `<div class="foot">${foot}</div>` : ''}
 	</div>`;
@@ -2636,6 +2636,8 @@ function kbBind() {
 		});
 	};
 	$('#board').addEventListener('click', (e) => {
+		const favBtn = e.target.closest('[data-card-fav]');
+		if (favBtn) { e.preventDefault(); e.stopPropagation(); return guard(async () => { await favToggle('task', +favBtn.dataset.cardFav); kbRender(); }); }
 		const card = e.target.closest('.card');
 		if (!card || e.target.closest('.open-new')) return;
 		if (!KB.selecting) return location.hash = taskHref(card.dataset.id);
