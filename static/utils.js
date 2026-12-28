@@ -267,6 +267,7 @@ async function kbLoad() {
 		KB.cycles = r.cycles || [];
 		const dl = document.getElementById('cycle-list');
 		if (dl && KB.task) dl.innerHTML = (KB.cycles || []).filter((c) => c.project_id === KB.task.project_id).map((c) => `<option value="${esc(c.name)}">`).join('');
+		cyclesRender();
 	}).catch(() => {});
 	snapSave();
 	applyOutbox();
@@ -1762,6 +1763,24 @@ async function tfaAction(btn) {
 
 async function inboxLoad() {
 	inboxRender(await api('GET', '/api/notifications'));
+}
+
+function cyclesRender() {
+	const box = document.getElementById('kb-cycles');
+	if (!box) return;
+	const list = (KB.cycles || []).filter((c) => !KB.project || c.project_id === KB.project);
+	box.innerHTML = list.map((c) => {
+		const when = c.ends ? ` до ${esc(c.ends.split('-').reverse().join('.'))}` : '';
+		return `<button type="button" data-cycle="${esc(c.name)}" title="Цикл ${esc(c.name)}${when}: задач ${c.total}, выполнено ${c.done}">⚑ ${esc(c.name)} ${c.done}/${c.total}</button>`;
+	}).join('');
+	box.onclick = (e) => {
+		const b = e.target.closest('[data-cycle]');
+		if (!b) return;
+		const term = `sprint:${b.dataset.cycle}`;
+		const f = $('#kb-filter');
+		f.value = f.value.includes(term) ? f.value.replace(term, '').trim() : term;
+		kbTree(); kbRender();
+	};
 }
 
 async function viewsRender() {
