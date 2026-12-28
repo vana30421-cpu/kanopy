@@ -1107,3 +1107,9 @@ button.icon.on, .icon-link.on { color: #f5c451; }
 
 /* Вехи проекта */
 #kb-milestones button.ms-done { opacity: .6; text-decoration: line-through; }
+
+/* Сводка (аналитика) */
+table.analytics { width: 100%; border-collapse: collapse; font-size: .9rem; }
+table.analytics th, table.analytics td { padding: .3rem .5rem; text-align: right; border-bottom: 1px solid var(--line, #2a2a35); }
+table.analytics th:first-child, table.analytics td:first-child { text-align: left; }
+table.analytics tr.total td { border-top: 1px solid var(--line, #2a2a35); }

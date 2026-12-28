@@ -587,6 +587,38 @@ async def export(project_id: int = None) -> dict:
 	return {'projects': shown, 'tasks': out}
 
 
+
+async def analytics() -> dict:
+	'''Count tasks per project by status, plus how many are overdue and how many were finished in the last 7 days.'''
+
+	ids = [p['id'] for p in await projects() if p['role']]
+
+	if not ids:
+		return {'projects': [], 'total': {'tasks': 0, 'todo': 0, 'doing': 0, 'done': 0, 'overdue': 0, 'done7': 0}}
+
+	today = now()[:10]
+	week  = (datetime.now(timezone.utc) - timedelta(days=7)).strftime('%Y-%m-%d')
+
+	async with connect() as db:
+		rows = await db.execute(f'''
+			SELECT p.id, p.title,
+			       COUNT(t.id) AS tasks,
+			       COALESCE(SUM(CASE WHEN t.status = 'todo'  THEN 1 ELSE 0 END), 0) AS todo,
+			       COALESCE(SUM(CASE WHEN t.status = 'doing' THEN 1 ELSE 0 END), 0) AS doing,
+			       COALESCE(SUM(CASE WHEN t.status = 'done'  THEN 1 ELSE 0 END), 0) AS done,
+			       COALESCE(SUM(CASE WHEN t.status != 'done' AND t.due IS NOT NULL AND t.due < ? THEN 1 ELSE 0 END), 0) AS overdue,
+			       COALESCE(SUM(CASE WHEN t.status = 'done' AND t.done_at >= ? THEN 1 ELSE 0 END), 0) AS done7
+			  FROM projects p LEFT JOIN tasks t ON t.project_id = p.id AND t.archived = 0
+			 WHERE p.id IN ({marks(ids)})
+			 GROUP BY p.id, p.title
+			 ORDER BY p.title''', tuple([today, week] + ids))
+
+	items = [dict(row) for row in rows]
+	total = {key: sum(p[key] for p in items) for key in ('tasks', 'todo', 'doing', 'done', 'overdue', 'done7')}
+
+	return {'projects': items, 'total': total}
+
+
 async def export_stats() -> dict:
 	'''Count what an export of everything the signed-in user can see holds.'''
 

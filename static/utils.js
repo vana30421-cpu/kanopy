@@ -560,7 +560,7 @@ function kbRender() {
 		document.querySelectorAll('#settings .set-wrap > [data-tab]').forEach((el) => el.classList.toggle('tab-off', el.dataset.tab !== tab));
 		lblRender();
 		trashLoad();
-		if (tab === 'data') exportStats();
+		if (tab === 'data') { exportStats(); guard(analyticsLoad); }
 		if (tab === 'docs') docsLoad();
 		if (!KB.setLoaded) { KB.setLoaded = true; accountLoad(); if (KB.me?.is_admin) setLoad(); }
 	}
@@ -1286,6 +1286,17 @@ function themeSet(key) {
 const SET_TABS = ['account', 'notifications', 'teams', 'docs', 'data', 'admin'];
 
 /* ---------- документы ---------- */
+
+async function analyticsLoad() {
+	const box = $('#analytics-box');
+	if (!box) return;
+	const r = await api('GET', '/api/analytics').catch(() => null);
+	if (!r) return;
+	const t = r.total || {};
+	const rows = (r.projects || []).map((p) => `<tr><td>${esc(p.title)}</td><td>${p.tasks}</td><td>${p.todo}</td><td>${p.doing}</td><td>${p.done}</td><td>${p.overdue ? `<b>${p.overdue}</b>` : 0}</td><td>${p.done7}</td></tr>`).join('');
+	box.innerHTML = `<table class="analytics"><thead><tr><th>Проект</th><th>Всего</th><th>Сделать</th><th>В работе</th><th>Готово</th><th>Просрочено</th><th>За 7 дней</th></tr></thead>`
+		+ `<tbody>${rows}<tr class="total"><td><b>Итого</b></td><td><b>${t.tasks || 0}</b></td><td><b>${t.todo || 0}</b></td><td><b>${t.doing || 0}</b></td><td><b>${t.done || 0}</b></td><td><b>${t.overdue || 0}</b></td><td><b>${t.done7 || 0}</b></td></tr></tbody></table>`;
+}
 
 const DOCS = { items: [], current: null };
 

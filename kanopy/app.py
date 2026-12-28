@@ -963,6 +963,13 @@ async def api_labels() -> dict:
 	return {'labels': await kanban.labels()}
 
 
+@app.get('/api/analytics')
+async def api_analytics() -> dict:
+	'''Counts per project: tasks, statuses, overdue and finished in seven days.'''
+
+	return await kanban.analytics()
+
+
 @app.get('/api/milestones')
 async def api_milestones() -> dict:
 	'''Return project milestones, for one project when ?project= is given.'''
