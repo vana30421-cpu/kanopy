@@ -963,6 +963,39 @@ async def api_labels() -> dict:
 	return {'labels': await kanban.labels()}
 
 
+@app.get('/api/docs')
+async def api_docs() -> dict:
+	'''Return documents, filtered by ?project= and ?q= when given.'''
+
+	project = request.args.get('project')
+	search  = (request.args.get('q') or '').strip() or None
+
+	return {'docs': await kanban.docs(int(project) if project else None, search)}
+
+
+@app.get('/api/docs/<int:doc_id>')
+async def api_doc(doc_id: int) -> dict:
+	'''Return one document with its text.'''
+
+	return await kanban.doc_get(doc_id)
+
+
+@app.post('/api/docs')
+async def api_doc_save() -> dict:
+	'''Create or update a document.'''
+
+	body = await json_body()
+
+	return await kanban.doc_save(int(body['id']) if body.get('id') else None, body.get('title'), body.get('body'), int(body['project_id']) if body.get('project_id') else None)
+
+
+@app.delete('/api/docs/<int:doc_id>')
+async def api_doc_delete(doc_id: int) -> dict:
+	'''Delete a document.'''
+
+	return await kanban.doc_delete(doc_id)
+
+
 @app.get('/api/cycles')
 async def api_cycles() -> dict:
 	'''Return cycles with task counts, for one project when ?project= is given.'''

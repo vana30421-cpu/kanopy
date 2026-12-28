@@ -118,6 +118,7 @@ CREATE INDEX IF NOT EXISTS tasks_open ON tasks (archived, status, project_id);
 CREATE INDEX IF NOT EXISTS favorites_user ON favorites (user_id, kind);
 CREATE TABLE IF NOT EXISTS views          (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, query TEXT NOT NULL, created TEXT NOT NULL); -- сохранённые представления: фильтр доски под своим именем
 CREATE TABLE IF NOT EXISTS cycles         (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, name TEXT NOT NULL, starts TEXT, ends TEXT, created TEXT NOT NULL, UNIQUE (project_id, name)); -- циклы (спринты) проекта, как в Linear
+CREATE TABLE IF NOT EXISTS docs           (id INTEGER PRIMARY KEY, project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', owner TEXT NOT NULL DEFAULT '', created TEXT NOT NULL, updated TEXT NOT NULL); -- документы (как Documents в Linear)
 '''
 
 
@@ -798,6 +799,70 @@ async def labels() -> list:
 					out[label_id]['count'] = count
 
 	return list(out.values())
+
+
+async def docs(project_id: int = None, search: str = None) -> list:
+	'''Return documents newest first, with a short preview instead of the whole body.'''
+
+	where, params = [], []
+	if project_id is not None:
+		where.append('d.project_id IS ?')
+		params.append(project_id)
+	if search:
+		where.append('(d.title LIKE ? OR d.body LIKE ?)')
+		params.extend(['%' + search + '%'] * 2)
+	sql = 'SELECT d.id, d.project_id, d.title, d.owner, d.created, d.updated, p.title AS project, substr(d.body, 1, 160) AS preview FROM docs d LEFT JOIN projects p ON p.id = d.project_id'
+	sql += (' WHERE ' + ' AND '.join(where)) if where else ''
+	sql += ' ORDER BY d.updated DESC'
+
+	async with connect() as db:
+		rows = await db.execute(sql, tuple(params))
+
+	return [dict(row) for row in rows]
+
+
+async def doc_get(doc_id: int) -> dict:
+	'''Return one document with its whole text.'''
+
+	async with connect() as db:
+		row = (await db.execute('SELECT id, project_id, title, body, owner, created, updated FROM docs WHERE id IS ?', (doc_id,))).fetchone()
+
+	if not row:
+		raise ValueError('document not found')
+
+	return dict(row)
+
+
+async def doc_save(doc_id: int = None, title: str = None, body: str = None, project_id: int = None) -> dict:
+	'''Create a document, or update title, text and project of an existing one.'''
+
+	title = (title or '').strip()
+	current = ACTOR.get() or {}
+
+	if not title:
+		raise ValueError('title is required')
+
+	async with connect() as db:
+		if doc_id:
+			await db.execute('UPDATE docs SET title = ?, body = ?, project_id = ?, updated = ? WHERE id = ?', (title, body or '', project_id, now(), doc_id))
+			row = (await db.execute('SELECT id FROM docs WHERE id IS ?', (doc_id,))).fetchone()
+			if not row:
+				raise ValueError('document not found')
+		else:
+			stamp = now()
+			cur = await db.execute('INSERT INTO docs (project_id, title, body, owner, created, updated) VALUES (?, ?, ?, ?, ?, ?)', (project_id, title, body or '', current.get('username', ''), stamp, stamp))
+			doc_id = cur.lastrowid
+
+	return await doc_get(doc_id)
+
+
+async def doc_delete(doc_id: int) -> dict:
+	'''Delete a document.'''
+
+	async with connect() as db:
+		await db.execute('DELETE FROM docs WHERE id IS ?', (doc_id,))
+
+	return {'deleted': doc_id}
 
 
 async def cycles(project_id: int = None) -> list:
