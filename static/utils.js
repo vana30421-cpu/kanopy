@@ -263,6 +263,7 @@ async function kbLoad() {
 	KB.users    = u.users;
 	KB.teams    = tm.teams;
 	KB.people   = { project: KB.project, names: pp.people };
+	api('GET', '/api/milestones').then((r) => { KB.milestones = r.milestones || []; milestonesRender(); }).catch(() => {});
 	api('GET', '/api/cycles').then((r) => {
 		KB.cycles = r.cycles || [];
 		const dl = document.getElementById('cycle-list');
@@ -1816,6 +1817,39 @@ async function tfaAction(btn) {
 
 async function inboxLoad() {
 	inboxRender(await api('GET', '/api/notifications'));
+}
+
+function milestonesRender() {
+	const box = document.getElementById('kb-milestones');
+	if (!box) return;
+	const list = (KB.milestones || []).filter((m) => !KB.project || m.project_id === KB.project);
+	box.innerHTML = list.map((m) => {
+		const due = m.due ? ` · ${esc(m.due.split('-').reverse().join('.'))}` : '';
+		return `<span class="view-row"><button type="button" data-ms="${m.id}" class="${m.done ? 'ms-done' : ''}" title="${m.done ? 'Достигнута' : 'Открыта'}${due}. Нажмите, чтобы отметить">${m.done ? '✔' : '◇'} ${esc(m.name)}${due}</button><button type="button" class="view-del" data-ms-del="${m.id}" title="Удалить веху">×</button></span>`;
+	}).join('') + (KB.project ? '<button type="button" id="ms-add" title="Добавить веху">＋ Веха</button>' : '');
+	box.onclick = (e) => {
+		const add = e.target.closest('#ms-add');
+		if (add) return guard(async () => {
+			const name = prompt('Название вехи');
+			if (!name) return;
+			const due = prompt('Срок (ГГГГ-ММ-ДД), можно оставить пустым', '') || null;
+			await api('POST', '/api/milestones', { project_id: KB.project, name, due });
+			KB.milestones = (await api('GET', '/api/milestones')).milestones || [];
+			milestonesRender();
+		});
+		const del = e.target.closest('[data-ms-del]');
+		if (del) return guard(async () => {
+			await api('DELETE', `/api/milestones/${del.dataset.msDel}`);
+			KB.milestones = (await api('GET', '/api/milestones')).milestones || [];
+			milestonesRender();
+		});
+		const tog = e.target.closest('[data-ms]');
+		if (tog) guard(async () => {
+			await api('POST', `/api/milestones/${tog.dataset.ms}/toggle`);
+			KB.milestones = (await api('GET', '/api/milestones')).milestones || [];
+			milestonesRender();
+		});
+	};
 }
 
 function cyclesRender() {

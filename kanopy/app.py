@@ -963,6 +963,38 @@ async def api_labels() -> dict:
 	return {'labels': await kanban.labels()}
 
 
+@app.get('/api/milestones')
+async def api_milestones() -> dict:
+	'''Return project milestones, for one project when ?project= is given.'''
+
+	project = request.args.get('project')
+
+	return {'milestones': await kanban.milestones(int(project) if project else None)}
+
+
+@app.post('/api/milestones')
+async def api_milestone_save() -> dict:
+	'''Create or update a milestone.'''
+
+	body = await json_body()
+
+	return await kanban.milestone_save(int(body.get('project_id') or 0), body.get('name'), body.get('due'), body.get('done'))
+
+
+@app.post('/api/milestones/<int:milestone_id>/toggle')
+async def api_milestone_toggle(milestone_id: int) -> dict:
+	'''Mark a milestone reached or open again.'''
+
+	return await kanban.milestone_toggle(milestone_id)
+
+
+@app.delete('/api/milestones/<int:milestone_id>')
+async def api_milestone_delete(milestone_id: int) -> dict:
+	'''Delete a milestone.'''
+
+	return await kanban.milestone_delete(milestone_id)
+
+
 @app.get('/api/docs')
 async def api_docs() -> dict:
 	'''Return documents, filtered by ?project= and ?q= when given.'''

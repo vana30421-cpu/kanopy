@@ -1104,3 +1104,6 @@ button.icon.on, .icon-link.on { color: #f5c451; }
 #doc-view input, #doc-view textarea { width: 100%; }
 #doc-view textarea { resize: vertical; font-family: inherit; line-height: 1.5; }
 .docs-actions { display: flex; gap: .5rem; align-items: center; }
+
+/* Вехи проекта */
+#kb-milestones button.ms-done { opacity: .6; text-decoration: line-through; }

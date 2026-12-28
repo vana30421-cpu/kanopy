@@ -118,6 +118,7 @@ CREATE INDEX IF NOT EXISTS tasks_open ON tasks (archived, status, project_id);
 CREATE INDEX IF NOT EXISTS favorites_user ON favorites (user_id, kind);
 CREATE TABLE IF NOT EXISTS views          (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, query TEXT NOT NULL, created TEXT NOT NULL); -- сохранённые представления: фильтр доски под своим именем
 CREATE TABLE IF NOT EXISTS cycles         (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, name TEXT NOT NULL, starts TEXT, ends TEXT, created TEXT NOT NULL, UNIQUE (project_id, name)); -- циклы (спринты) проекта, как в Linear
+CREATE TABLE IF NOT EXISTS milestones     (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, name TEXT NOT NULL, due TEXT, done INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, UNIQUE (project_id, name)); -- вехи проекта: контрольные точки со сроком
 CREATE TABLE IF NOT EXISTS docs           (id INTEGER PRIMARY KEY, project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', owner TEXT NOT NULL DEFAULT '', created TEXT NOT NULL, updated TEXT NOT NULL); -- документы (как Documents в Linear)
 '''
 
@@ -799,6 +800,62 @@ async def labels() -> list:
 					out[label_id]['count'] = count
 
 	return list(out.values())
+
+
+async def milestones(project_id: int = None) -> list:
+	'''Return milestones of one project, or of all of them, by due date.'''
+
+	where, params = ('', ()) if project_id is None else (' WHERE m.project_id IS ?', (project_id,))
+
+	async with connect() as db:
+		rows = await db.execute('SELECT m.id, m.project_id, m.name, m.due, m.done, p.title AS project FROM milestones m LEFT JOIN projects p ON p.id = m.project_id' + where + ' ORDER BY m.done, m.due IS NULL, m.due, m.id', params)
+
+	return [dict(row) for row in rows]
+
+
+async def milestone_save(project_id: int, name: str, due: str = None, done = None) -> dict:
+	'''Create a milestone, or update its due date and state when it already exists by name.'''
+
+	name = (name or '').strip()
+
+	if not project_id or not name:
+		raise ValueError('project_id and name are required')
+
+	async with connect() as db:
+		if not (await db.execute('SELECT id FROM projects WHERE id IS ?', (project_id,))).fetchone():
+			raise ValueError('project not found')
+		old = (await db.execute('SELECT id, due, done FROM milestones WHERE project_id IS ? AND name IS ?', (project_id, name))).fetchone()
+		if old:
+			await db.execute('UPDATE milestones SET due = ?, done = ? WHERE id IS ?', (due or old['due'], int(done) if done is not None else old['done'], old['id']))
+			mid = old['id']
+		else:
+			cur = await db.execute('INSERT INTO milestones (project_id, name, due, done, created) VALUES (?, ?, ?, ?, ?)', (project_id, name, due or None, int(done or 0), now()))
+			mid = cur.lastrowid
+		row = (await db.execute('SELECT id, project_id, name, due, done FROM milestones WHERE id IS ?', (mid,))).fetchone()
+
+	return dict(row)
+
+
+async def milestone_toggle(milestone_id: int) -> dict:
+	'''Switch a milestone between open and reached.'''
+
+	async with connect() as db:
+		row = (await db.execute('SELECT done FROM milestones WHERE id IS ?', (milestone_id,))).fetchone()
+		if not row:
+			raise ValueError('milestone not found')
+		await db.execute('UPDATE milestones SET done = ? WHERE id IS ?', (0 if row['done'] else 1, milestone_id))
+		out = (await db.execute('SELECT id, project_id, name, due, done FROM milestones WHERE id IS ?', (milestone_id,))).fetchone()
+
+	return dict(out)
+
+
+async def milestone_delete(milestone_id: int) -> dict:
+	'''Delete a milestone.'''
+
+	async with connect() as db:
+		await db.execute('DELETE FROM milestones WHERE id IS ?', (milestone_id,))
+
+	return {'deleted': milestone_id}
 
 
 async def docs(project_id: int = None, search: str = None) -> list:
