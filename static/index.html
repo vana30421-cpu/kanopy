@@ -175,6 +175,7 @@
 					<a href="#/settings/notifications" data-tab="notifications" aria-label="Notifications"><svg class="si" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span>Уведомления</span></a>
 					<a href="#/settings/teams" data-tab="teams" aria-label="Teams &amp; tokens"><svg class="si" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5.5"/></svg><span>Команды и токены</span></a>
 					<a href="#/settings/data" data-tab="data" aria-label="Data"><svg class="si" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Данные</span></a>
+					<a href="#/settings/docs" data-tab="docs" aria-label="Documents"><svg class="si" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/></svg><span>Документы</span></a>
 					<a href="#/settings/admin" data-tab="admin" aria-label="Admin" class="admin-only"><svg class="si" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><circle cx="12" cy="11" r="2.5"/></svg><span>Админ</span></a>
 				</nav>
 				<h2 class="set-title" id="set-title"></h2>
@@ -260,6 +261,16 @@
 						</header>
 						<div id="token-shown" class="secret" hidden></div>
 						<div id="tokens"></div>
+					</div>
+					<div class="set-card" id="set-docs" data-tab="docs">
+						<header class="card-head"><div><h2><svg class="si" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/></svg>Документы</h2><p>Длинные тексты рядом с задачами: правила, решения, заметки по проекту.</p></div></header>
+						<div class="docs-bar"><button type="button" id="doc-new" class="primary">＋ Новый документ</button><input id="doc-search" type="search" placeholder="Поиск по документам" autocomplete="off"></div>
+						<div id="doc-list" class="docs-list"></div>
+						<div id="doc-view" hidden>
+							<input id="doc-title" type="text" placeholder="Заголовок" autocomplete="off">
+							<textarea id="doc-body" rows="14" placeholder="Текст документа"></textarea>
+							<div class="docs-actions"><button type="button" id="doc-save" class="primary">Сохранить</button><button type="button" id="doc-del" class="link-btn">Удалить</button><button type="button" id="doc-close" class="link-btn">Закрыть</button></div>
+						</div>
 					</div>
 					<div class="set-card" id="set-export" data-tab="data">
 						<header class="card-head">

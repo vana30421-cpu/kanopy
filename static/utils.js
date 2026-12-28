@@ -560,6 +560,7 @@ function kbRender() {
 		lblRender();
 		trashLoad();
 		if (tab === 'data') exportStats();
+		if (tab === 'docs') docsLoad();
 		if (!KB.setLoaded) { KB.setLoaded = true; accountLoad(); if (KB.me?.is_admin) setLoad(); }
 	}
 	kbBar();
@@ -1281,7 +1282,59 @@ function themeSet(key) {
 
 /* ---------- accounts ---------- */
 
-const SET_TABS = ['account', 'notifications', 'teams', 'data', 'admin'];
+const SET_TABS = ['account', 'notifications', 'teams', 'docs', 'data', 'admin'];
+
+/* ---------- документы ---------- */
+
+const DOCS = { items: [], current: null };
+
+async function docsLoad() {
+	const list = $('#doc-list');
+	if (!list) return;
+	const q = ($('#doc-search')?.value || '').trim();
+	const r = await api('GET', '/api/docs' + (q ? '?q=' + encodeURIComponent(q) : '')).catch(() => ({ docs: [] }));
+	DOCS.items = r.docs || [];
+	list.innerHTML = DOCS.items.length ? DOCS.items.map((d) => `<button type="button" class="doc-row" data-doc="${d.id}"><b>${esc(d.title)}</b><span>${esc(d.preview || '')}</span><i>${esc(d.project || 'без проекта')} · ${esc((d.updated || '').slice(0, 10))}</i></button>`).join('') : '<p class="hint">Документов пока нет. Нажмите «Новый документ».</p>';
+}
+
+async function docOpen(id) {
+	const d = id ? await api('GET', `/api/docs/${id}`) : { id: null, title: '', body: '', project_id: KB.project || null };
+	DOCS.current = d;
+	$('#doc-title').value = d.title || '';
+	$('#doc-body').value = d.body || '';
+	$('#doc-view').hidden = false;
+	$('#doc-del').hidden = !d.id;
+	$('#doc-title').focus();
+}
+
+async function docSave() {
+	const title = $('#doc-title').value.trim();
+	if (!title) return toast('Введите заголовок документа');
+	const saved = await api('POST', '/api/docs', { id: DOCS.current?.id || null, title, body: $('#doc-body').value, project_id: DOCS.current?.project_id || KB.project || null });
+	DOCS.current = saved;
+	docsLoad();
+	toast('Документ сохранён');
+}
+
+function docsBind() {
+	$('#doc-new')?.addEventListener('click', () => docOpen(null));
+	$('#doc-save')?.addEventListener('click', () => guard(docSave));
+	$('#doc-close')?.addEventListener('click', () => { $('#doc-view').hidden = true; DOCS.current = null; });
+	$('#doc-del')?.addEventListener('click', () => guard(async () => {
+		if (!DOCS.current?.id || !confirm('Удалить документ?')) return;
+		await api('DELETE', `/api/docs/${DOCS.current.id}`);
+		$('#doc-view').hidden = true; DOCS.current = null;
+		toast('Документ удалён');
+		docsLoad();
+	}));
+	$('#doc-list')?.addEventListener('click', (e) => {
+		const row = e.target.closest('[data-doc]');
+		if (row) guard(() => docOpen(+row.dataset.doc));
+	});
+	$('#doc-search')?.addEventListener('input', () => guard(docsLoad));
+}
+
+docsBind();
 
 async function accountLoad() {
 	const form = $('#profile-form');

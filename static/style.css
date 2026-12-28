@@ -1091,3 +1091,16 @@ button.icon.on, .icon-link.on { color: #f5c451; }
 /* Звёздочка на карточке задачи */
 .card-fav { background: none; border: 0; padding: 0 .15rem; font-size: .8rem; line-height: 1; color: inherit; opacity: .35; cursor: pointer; }
 .card-fav:hover, .card-fav.on { opacity: 1; color: #f5c451; }
+
+/* Документы */
+.docs-bar { display: flex; gap: .5rem; align-items: center; margin: .5rem 0; flex-wrap: wrap; }
+.docs-bar input { flex: 1; min-width: 12rem; }
+.docs-list { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .75rem; }
+.doc-row { display: flex; flex-direction: column; gap: .15rem; text-align: left; padding: .5rem .6rem; border: 1px solid var(--line, #2a2a35); border-radius: .5rem; background: none; color: inherit; cursor: pointer; }
+.doc-row:hover { border-color: var(--accent, #7c5cff); }
+.doc-row span { color: var(--muted, #9aa); font-size: .85rem; }
+.doc-row i { color: var(--muted, #9aa); font-size: .75rem; font-style: normal; }
+#doc-view { display: flex; flex-direction: column; gap: .5rem; }
+#doc-view input, #doc-view textarea { width: 100%; }
+#doc-view textarea { resize: vertical; font-family: inherit; line-height: 1.5; }
+.docs-actions { display: flex; gap: .5rem; align-items: center; }
