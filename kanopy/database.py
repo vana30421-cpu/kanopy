@@ -10,7 +10,7 @@ import time
 
 
 BUSY_SECONDS = 10 # how long an SQLite statement keeps retrying while another connection holds the write lock
-ID_TABLES    = {'projects', 'tasks', 'attachments', 'labels', 'comments', 'users', 'tokens', 'invites', 'teams', 'shares', 'task_events', 'notifications', 'trash', 'passkeys', 'recovery_codes', 'identities', 'docs', 'cycles', 'views'} # tables with an id primary key, so an INSERT can report it
+ID_TABLES    = {'projects', 'tasks', 'attachments', 'labels', 'comments', 'users', 'tokens', 'invites', 'teams', 'shares', 'task_events', 'notifications', 'trash', 'passkeys', 'recovery_codes', 'identities', 'docs', 'cycles', 'views', 'milestones'} # tables with an id primary key, so an INSERT can report it
 POOL_SIZE    = 8 # idle connections kept per database
 POOLS        = {} # target -> list of idle connections
 WRITE_RE     = re.compile(r'\s*(INSERT|UPDATE|DELETE|REPLACE)\b', re.I)
